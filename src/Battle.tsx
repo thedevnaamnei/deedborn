@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { clearing, goblin, troll } from './art'
-import { actionDetails, actionIcon, actionName, availableActions, canUseAction, encounterCoins, encounterEnemy, encounterExperience, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type Encounter, type InventoryItem, type LootItem } from './game'
+import { battleArt, enemyArt } from './art'
+import { actionDetails, actionIcon, actionName, availableActions, canUseAction, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
+import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials, maps, type Encounter } from './world-data'
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
 
@@ -128,7 +129,7 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
   return <main className="battle-page">
     <h1 className="visually-hidden">{encounter.place}</h1>
     <section className="battleboard" ref={board} aria-label={`${enemy.name} encounter`}>
-      <div className="battlefield" style={{ '--stage-art': `url(${clearing})` } as CSSProperties}>
+      <div className="battlefield" style={{ '--stage-art': `url(${battleArt[encounter.stage ?? 'clearing']})` } as CSSProperties}>
         <div className="battle-hud">
           <div className="health-card"><strong>{character.name}</strong><Progress label="Player health" value={battle.health} max={maximum.health} /></div>
           <div className="turn-label">{battle.outcome === 'victory' ? 'Victory' : battle.outcome === 'defeat' ? 'Defeat' : stage === 'troll' ? 'Enemy turn' : stage ? 'Your move' : 'Your turn'}</div>
@@ -144,7 +145,7 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
         </div>
         <div className={`fighter troll-fighter${enemy.id === 'goblin' ? ' goblin-fighter' : ''}${stage === 'troll' ? ' move-troll' : ''}${battle.outcome === 'victory' ? ' down' : ''}`}>
           {!stage && !battle.outcome && intent.heavy && <div className="warning-marks" aria-hidden="true"><i /><i /><i /></div>}
-          <div className="ground-shadow" /><img className="troll-sprite" src={enemy.id === 'goblin' ? goblin : troll} alt="" />
+          <div className="ground-shadow" /><img className="troll-sprite" src={enemyArt[enemy.id]} alt="" />
         </div>
         {!battle.outcome && <div className={`intent ${intent.heavy ? 'intent-heavy' : ''}`} aria-label="Enemy intent">
           <strong>{intent.name}</strong><span>{intent.damage ? ` · ${intent.damage} incoming` : ' · No attack'}</span>
@@ -154,18 +155,18 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
       {battle.outcome ? <div className="battle-result paper">
         <div>
           <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to town'}</h2>
-          <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${enemy.scrap} Iron Scrap${rewardSaved ? ' · Saved' : ''}` : 'You retreat to Ashford with 1 health. Rest in town to recover.'}</p>
+          <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${encounterMaterials(encounter).map(({ id, count }) => count + ' ' + materialNames[id]).join(' · ')}${rewardSaved ? ' · Saved' : ''}` : 'You retreat to your last town with 1 health. Rest to recover.'}</p>
           {battle.outcome === 'victory' && <p className="battle-coins"><Coins amount={encounterCoins(encounter)} gain /></p>}
-          {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Gear drops">{loot.map(item => {
+          {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map(item => {
             const details = lootDetails(item)
-            const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : character.ownedArmor.includes(item.id)
+            const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : item.kind === 'armor' && character.ownedArmor.includes(item.id)
             return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{owned && <small>Already owned</small>}</button></li>
           })}</ul>}
           {saveError && <p className="battle-error" role="alert">{saveError.message}</p>}
         </div>
         {saveControls ?? <div className="battle-result-actions">
             {rewardSaved && <button className="button" onClick={() => onInventory(loot.at(-1) ?? { kind: 'material', id: 'scrap' })}>Open Inventory</button>}
-            <button className="button primary" disabled={!!pending} onClick={onLeave}>{pending ? 'Saving progress…' : battle.outcome === 'defeat' ? 'Return to Ashford' : 'Return to the Road'}</button>
+            <button className="button primary" disabled={!!pending} onClick={onLeave}>{pending ? 'Saving progress…' : battle.outcome === 'defeat' ? `Return to ${maps[character.lastTown].name}` : `Return to ${maps[character.mapId].name}`}</button>
           </div>}
       </div> : <div className="battle-controls paper">
         <div className="skill-picker">

@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { fieldMap, goblin, guildHall, guildmaster, townMap, troll } from './art'
-import { enemies, encounterExperience, northRoad, recommendedFieldLevels, TOWN_NAME, type Character, type Encounter } from './game'
+import { enemyArt, guildHall, guildmaster, mapArt } from './art'
+import type { Character } from './game'
+import { availableEncounters, dungeonResetRemaining, encounterEnemy, encounterExperience, isDungeon, maps, recommendedFieldLevels, type Encounter, type MapId } from './world-data'
 import { RecoveryMeters, useRecoveredVitals } from './ui'
 
 interface StatusProps {
@@ -46,42 +47,73 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
   </main>
 }
 
-export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onField, onSaveAndExit, onApothecary }: MapStatusProps & { onGuild: () => void; onField: () => void; onApothecary: () => void }) {
+type TravelProps = { onTravel: (destination: MapId) => void }
+
+export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onTravel, onSaveAndExit, onApothecary }: MapStatusProps & TravelProps & { onGuild: () => void; onApothecary: () => void }) {
+  const map = maps[character.mapId]
   const locked = busy || conflict
-  return <main className="map-page town-map" style={{ backgroundImage: `url(${townMap})` }}>
-    <MapHeader name={TOWN_NAME} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
+  return <main className={`map-page town-map town-${character.mapId}`} style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
+    <MapHeader name={map.name} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
     <div className="map-locations" aria-label="Town locations">
-      <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>
-      <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and forge</span></button>
+      {character.mapId === 'ashford' && <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>}
+      <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and upgrades</span></button>
       <button className="map-marker marker-apothecary" disabled={locked} onClick={onApothecary}><strong>Apothecary</strong><span>Potions</span></button>
-      <button className="map-marker marker-gate" disabled={locked} onClick={onField}><strong>North Gate</strong><span>Travel to the North Road ›</span></button>
+      {character.mapId === 'ashford' && <button className="map-marker marker-gate" disabled={locked} onClick={() => onTravel('north-road')}><strong>North Gate</strong><span>Travel to North Road ›</span></button>}
     </div>
+    {character.mapId !== 'ashford' && <MapLinks character={character} locked={locked} onTravel={onTravel} />}
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
   </main>
 }
 
-export function FieldMap({ character, busy, error, conflict, notice, onReload, onTown, onEncounter, onSaveAndExit, onInventory, onTree }: MapStatusProps & { onTown: () => void; onEncounter: (encounter: Encounter) => void }) {
-  const levels = recommendedFieldLevels(northRoad.encounters)
-  const range = levels ? `Recommended Lv. ${levels[0] === levels[1] ? levels[0] : `${levels[0]}–${levels[1]}`}` : 'Boss encounter'
+export function FieldMap({ character, busy, error, conflict, notice, onReload, onTravel, onEncounter, onSaveAndExit, onInventory, onTree }: MapStatusProps & TravelProps & { onEncounter: (encounter: Encounter) => void }) {
+  const map = maps[character.mapId]
+  if (map.kind === 'town') return null
+  const levels = recommendedFieldLevels(map.encounters)
+  const range = levels ? `Recommended Lv. ${levels.join('–')}` : ''
   const locked = busy || conflict
-  const remaining = northRoad.encounters.filter(encounter => !character.cleared.includes(encounter.id))
-  return <main className="map-page field-map" style={{ backgroundImage: `url(${fieldMap})` }}>
-    <MapHeader name={northRoad.name} description={`${range} · ${remaining.length ? `${remaining.length} left` : 'Road cleared'}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
-    <div className="map-locations encounter-locations" aria-label="Field encounters">
-      <button className="map-marker marker-town" disabled={locked} onClick={onTown}><strong>‹ Ashford</strong><span>Return to town</span></button>
+  const remaining = availableEncounters(map, character)
+  const overleveled = levels && character.level > levels[1]
+  const status = overleveled ? 'Above recommended level · No encounters' : remaining.length ? `${remaining.length} encounters left` : 'Area cleared'
+  return <main className="map-page field-map" style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
+    <MapHeader name={map.name} description={`${map.kind === 'dungeon' ? 'Dungeon · ' : ''}${range} · ${status}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
+    <div className="map-locations encounter-locations" aria-label="Encounters">
       {remaining.map(encounter => {
-        const enemy = enemies[encounter.enemy]
-        const boss = 'bossReward' in encounter
-        return <button key={encounter.id} className={`encounter-pin${boss ? ' boss-pin' : ''}`} disabled={locked} onClick={() => onEncounter(encounter)}
+        const enemy = encounterEnemy(encounter)
+        const role = encounter.bossReward ? 'Boss' : encounter.wanderer ? 'Wanderer' : ''
+        return <button key={encounter.id} className={`encounter-pin${encounter.bossReward ? ' boss-pin' : ''}`} disabled={locked} onClick={() => onEncounter(encounter)}
           style={{ '--pin-x': `${encounter.x}%`, '--pin-y': `${encounter.y}%` } as CSSProperties}
-          aria-label={`${enemy.name} at ${encounter.place}, level ${encounter.level}${boss ? ', boss' : ''}`}>
-          <span className={`pin-portrait portrait-${enemy.id}`}><img src={enemy.id === 'troll' ? troll : goblin} alt="" draggable={false} /><span aria-hidden="true" className="portrait-level">{encounter.level}</span></span>
-          <span className="pin-label"><strong>{boss ? enemy.name : encounter.place}</strong><small>{boss ? 'Boss · ' : ''}Lv. {encounter.level} · {encounterExperience(encounter)} XP</small></span>
+          aria-label={`${enemy.name} at ${encounter.place}, level ${encounter.level}${role ? `, ${role.toLowerCase()}` : ''}`}>
+          <span className={`pin-portrait portrait-${enemy.id}`}><img src={enemyArt[enemy.id]} alt="" draggable={false} /><span aria-hidden="true" className="portrait-level">{encounter.level}</span></span>
+          <span className="pin-label"><strong>{role ? enemy.name : encounter.place}</strong><small>{role && `${role} · `}Lv. {encounter.level} · {encounterExperience(encounter)} XP</small></span>
         </button>
       })}
     </div>
+    <MapLinks character={character} locked={locked} onTravel={onTravel} />
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
   </main>
+}
+
+function MapLinks({ character, locked, onTravel }: TravelProps & { character: Character; locked: boolean }) {
+  const [now, setNow] = useState(Date.now)
+  const { links } = maps[character.mapId]
+  const hasTimer = links.some(id => isDungeon(id) && dungeonResetRemaining(character, id, now) > 0)
+  useEffect(() => {
+    if (!hasTimer) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [hasTimer])
+
+  return <nav className="map-routes" aria-label="Travel routes">{links.map(id => {
+    const destination = maps[id]
+    const levels = destination.kind === 'town' ? null : recommendedFieldLevels(destination.encounters)
+    const remaining = isDungeon(id) ? dungeonResetRemaining(character, id, now) : 0
+    const seconds = Math.ceil(remaining / 1000)
+    const detail = levels ? `Lv. ${levels.join('–')}` : 'Safe town'
+    return <button className="map-route" key={id} disabled={locked} onClick={() => onTravel(id)}>
+      <strong>{destination.name} <span aria-hidden="true">›</span></strong>
+      <small>{destination.kind === 'dungeon' ? 'Dungeon · ' : ''}{detail}{seconds > 0 && ` · Reset in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`}</small>
+    </button>
+  })}</nav>
 }
 
 function MapHeader({ name, description, character, disabled, onSaveAndExit, onInventory, onTree }: { name: string; description: string; character: Character; disabled: boolean; onSaveAndExit: () => void; onInventory: () => void; onTree: () => void }) {

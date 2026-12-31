@@ -725,3 +725,42 @@ img { height: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+.map-routes {
+  position: absolute;
+  z-index: 2;
+  inset: auto 3% 6%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .65rem;
+}
+.map-route {
+  border: 1px solid #836044;
+  border-radius: .42rem .24rem .45rem .32rem;
+  color: var(--ink);
+  background: var(--grain), #f7ddae;
+  background-blend-mode: multiply;
+  box-shadow: .1rem .24rem .22rem #35261780;
+  text-align: left;
+  padding: .55rem .92rem .62rem;
+}
+.map-route small { display: block; margin-top: .15rem; }
+.map-route:hover { background-color: #e2dfa4; }
+.portrait-wolf > img { width: 220%; left: -13%; top: -12%; }
+.portrait-stone > img { width: 192%; left: -44%; top: -8%; }
+.portrait-wisp > img { width: 160%; left: -27%; top: -7%; }
+.portrait-knight > img { width: 170%; left: -27%; top: -9%; }
+.quality-uncommon { color: #3c5f2f; }
+.quality-rare { color: #284e79; }
+.quality-mythical { color: #653e79; }
+.quality-legendary { color: #8a4b18; }
+.quality-unique { color: #872e39; }
+.quality-label { font-weight: bold; }
+@media (max-width: 43rem) {
+  .map-routes { position: relative; inset: auto; padding: .85rem .9rem; background: var(--grain), #594734; }
+}
+@media (min-width: 43.01rem) {
+  .town-greyhaven .marker-outfitter { left: 16%; bottom: 33%; }
+  .town-greyhaven .marker-apothecary { left: 30%; bottom: 50%; }
+}

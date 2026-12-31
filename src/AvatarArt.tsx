@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { grain, hero, loadImage, spearBody, swordBody, weaponBody } from './art'
-import { defaultAvatar, hairColors, skinColors, type Avatar, type Weapon } from './game'
+import { defaultAvatar, hairColors, skinColors, weapons, type Avatar, type Weapon, type WeaponStyle } from './game'
 
 const ink = '#432d22'
 const paper = '#f9e1b5'
@@ -102,7 +102,7 @@ function paintedGrip(ctx: CanvasRenderingContext2D, path: string) {
   line(ctx, path, '#9e6538', 4)
 }
 
-function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: Weapon) {
+function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: WeaponStyle) {
   switch (weapon) {
     case 'club':
       paintedGrip(ctx, 'M174 185 L201 148 M209 133 L218 108')
@@ -152,7 +152,8 @@ export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, classNa
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
     let current = true
-    const bodyImage = weapon === 'sword' ? swordBody : weapon === 'spear' ? spearBody : weaponBody
+    const style = weapons[weapon].style
+    const bodyImage = style === 'sword' ? swordBody : style === 'spear' ? spearBody : weaponBody
     const body = thumbnail ? Promise.resolve(null) : loadImage(bodyImage)
     function draw(bodyArt?: HTMLImageElement | null, texture?: HTMLImageElement) {
       if (!ctx || !current) return
@@ -172,14 +173,14 @@ export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, classNa
         ctx.scale(2, 2)
         if (bodyArt) {
           const narrow = avatar.body === 'female' ? 10 : 0
-          if (weapon === 'sword') ctx.drawImage(bodyArt, narrow / 2, 73, 242 - narrow, 169)
-          else if (weapon === 'spear') ctx.drawImage(bodyArt, -10 + narrow / 2, 66, 260 - narrow, 178)
+          if (style === 'sword') ctx.drawImage(bodyArt, narrow / 2, 73, 242 - narrow, 169)
+          else if (style === 'spear') ctx.drawImage(bodyArt, -10 + narrow / 2, 66, 260 - narrow, 178)
           else {
             ctx.drawImage(bodyArt, -6 + narrow / 2, 66, 251 - narrow, 180)
-            drawHeldItem(ctx, weapon)
+            drawHeldItem(ctx, style)
           }
         }
-        ctx.translate(weapon === 'sword' ? 15 : 14, weapon === 'spear' ? 11 : 3)
+        ctx.translate(style === 'sword' ? 15 : 14, style === 'spear' ? 11 : 3)
       }
       drawHead(ctx, avatar, true)
       ctx.restore()

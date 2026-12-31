@@ -21,7 +21,7 @@ Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each thr
 
 ## Allocation and combat
 
-- You can spend a point on a node connected to the starting position or to a node you already own. You can follow a connection in either direction. During testing, let players reassign points freely at camp.
+- You can spend a point on a node connected to the starting position or to a node you already own. You can follow a connection in either direction. Free reassignment at camp remains a planned playtest feature.
 - **Active skills** add new choices to the battle strip. For the prototype, give everyone **Strike** as a basic action so players can spend their first point on a passive and still fight. The 99-point budget covers skills learned from the tree. In the first progression test, let players use every active skill they learn and see how the strip handles growth before deciding whether to limit loadouts.
 - **Conditional passives** activate when their conditions are met. **Bridge passives** connect disciplines and reward combining them. **Major passives** can change how you plan a turn, including trade-offs such as giving up early burn damage for stronger later ticks.
 - **Always-on stat nodes** permanently raise a base value while allocated. Examples include maximum health, maximum mana, armor, attack power, critical chance, and critical damage. Show the increase on the character sheet as soon as a point is spent. Treat critical chance and critical damage additions as percentage points, so +5 critical chance moves 15% to 20%.
@@ -29,7 +29,7 @@ Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each thr
 
 ## First slice of the graph
 
-The browser demo has 24 connected nodes around one common origin. Early routes lead into Guard, Weapons, Remedies, Fire, and Footwork. They include usable moves such as Mend, Kindle, and Trip and passives that strengthen those moves. The following 12-node design sketch illustrates longer cross-branch ideas for the first chapter.
+The browser demo has 48 connected nodes around one common origin. Early routes lead into Guard, Weapons, Remedies, Fire, and Footwork. Twenty-four outer nodes extend the stat routes through level 20 content. The branches include usable moves such as Mend, Kindle, and Trip and passives that strengthen those moves. The following 12-node design sketch illustrates longer cross-branch ideas for the first chapter.
 
 ```mermaid
 flowchart LR

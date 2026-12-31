@@ -24,7 +24,7 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. Each point unlocks an active skill, conditional passive, or always-on stat node in a shared tree with at least **400 unlockable nodes**. A fully spent build at level 99 can unlock just under a quarter of a 400-node tree.
 
-Everyone starts at the same point. In the demo, drag or zoom the atlas to explore 24 connected nodes, select a node to inspect it, and invest in a node linked to the origin or an allocated node. The wider tree connects weapons, guard, movement, remedies, hexes, and fire. [Read the skill tree design](docs/skill-tree.md).
+Everyone starts at the same point. In the demo, drag or zoom the atlas to explore 48 connected nodes, select a node to inspect it, and invest in a node linked to the origin or an allocated node. The wider tree connects weapons, guard, movement, remedies, hexes, and fire. [Read the skill tree design](docs/skill-tree.md).
 
 ## Art, animation, and customization
 
@@ -35,13 +35,13 @@ Everyone starts at the same point. In the demo, drag or zoom the atlas to explor
 
 ## Story and campaign ideas
 
-After naming their character, the player meets the guildmaster in Ashford in a visual-novel-style conversation. Ashford is a safe town with NPCs. The North Road is recommended for levels 1–3, based on its regular enemies. Its Moss Troll boss is level 5. Select an enemy portrait to open the turn-based encounter.
+After naming their character, the player meets the guildmaster in Ashford in a visual-novel-style conversation. Ashford is a safe town with NPCs. The North Road is recommended for levels 1–3, based on its regular enemies. A level 5 Moss Troll from Briarwood wanders into the road. Select an enemy portrait to open the turn-based encounter.
 
 The wider campaign can use a half-burned atlas to choose roads. Recovered field manuals, notes, and torn pages can teach techniques. A battle record shows when a move or passive mattered.
 
 Level 1 requires **10 XP**, level 2 requires **14 XP**, and the requirement grows by **40% per level** before rounding to whole XP. Ten level 1 victories earn the first level-up. Stronger enemies pay more XP. Equipment adds its own stats to the character’s base values. The six weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome.
 
-*The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. The chapter prototype could test 24 nodes from the full tree, including six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
+The first region links Ashford and Greyhaven through five fields and three dungeons. Fields repopulate on re-entry, and dungeons preserve clears until the player has spent 18 minutes away. Maps remain open for travel above their recommended range with encounters suppressed.
 
 ## Browser build
 
@@ -49,6 +49,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has fourteen goblin encounters and one Moss Troll boss per visit. A win clears an encounter until the player leaves the field and travels back. Health and mana carry between fights and recover faster in safe settlements. Earn coins in battle and spend them on recovery potions and temporary combat buffs. [Read the demo plan](docs/first-demo.md).
+The React demo includes encounters through level 20, potion vendors, and gear upgrades from Normal +1 through Unique +6. Dungeons provide upgrade materials and stronger gear. Their bosses are the only source of Perfect potions. Health and mana carry between fights and recover faster in towns. The next planned system is forging new equipment. [Gameplay rules and roadmap](docs/first-demo.md).
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).

@@ -6,8 +6,9 @@ import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
-import { clearing, loadGameArt } from './art'
-import { ashfordApothecary, carryVitals, claimEncounter, locations, type BattleState, type Character, type Checkpoint, type Encounter, type InventoryItem, type LootItem } from './game'
+import { clearing, loadGameArt, loadImage, mapArt } from './art'
+import { ashfordApothecary, carryVitals, claimEncounter, greyhavenApothecary, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { availableEncounters, maps, travelToMap, type Encounter, type MapId } from './world-data'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
 type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'apothecary' | Checkpoint
@@ -74,6 +75,7 @@ export function App() {
       } else {
         const [loaded] = await Promise.all([readSave(), loadGameArt(), minimumLoadTime()])
         if (!loaded) throw new Error('There is no local game to load.')
+        await loadImage(mapArt[loaded.character.mapId])
         record = loaded
       }
       setSave(record)
@@ -110,20 +112,22 @@ export function App() {
     if (operation.current || !hunt || !save) throw new Error('Progress is already being saved. Try again.')
     operation.current = true
     try {
-      const current: Character = { ...save.character, vitals: { health: Math.max(1, state.health), mana: state.mana, at: Date.now() }, potions: state.potions, checkpoint: state.outcome === 'defeat' ? 'town' : 'field' }
-      const character = state.outcome === 'victory' ? claimEncounter(current, hunt.encounter, loot) : current
+      const current: Character = { ...save.character, vitals: { health: Math.max(1, state.health), mana: state.mana, at: Date.now() }, potions: state.potions }
+      const character = state.outcome === 'victory' ? claimEncounter(current, hunt.encounter, loot) : state.outcome === 'defeat' ? travelToMap(current, current.lastTown) : current
       setSave(await writeSave(character, save.revision))
-      setNotice(character.level > current.level ? `Level ${character.level} reached · +1 skill point · Saved` : state.outcome === 'victory' ? 'Encounter reward collected · Saved' : '')
+      setNotice(character.level > current.level ? `Level ${character.level} reached · Skill points available · Saved` : state.outcome === 'victory' ? 'Encounter reward collected · Saved' : '')
     } finally {
       operation.current = false
     }
   }
 
-  function travel(checkpoint: Checkpoint) {
+  function travel(destination: MapId) {
     if (!save) return
     const character = save.character
-    const enteringField = checkpoint === 'field' && character.checkpoint !== 'field'
-    void persist({ ...character, checkpoint, cleared: enteringField ? [] : character.cleared }, '', checkpoint)
+    const current = maps[character.mapId]
+    if (!(current.links as readonly MapId[]).includes(destination) && !(character.checkpoint === 'guild' && destination === 'ashford')) return
+    const next = travelToMap(character, destination)
+    void persist(next, '', next.checkpoint)
   }
 
   function openInventory(item?: InventoryItem) {
@@ -149,7 +153,7 @@ export function App() {
 
   if (screen === 'startup') return <Loading title="Opening Deedborn" status="Checking local saves…" error={error} onRetry={enterMenu} onBack={() => setScreen('title')} />
 
-  if (screen === 'loading' && launch) return <Loading title="The road ahead" status={`Preparing ${locations[launch.kind === 'new' ? launch.character.checkpoint : save?.character.checkpoint ?? 'town']}…`} error={error}
+  if (screen === 'loading' && launch) return <Loading title="The road ahead" status={`Preparing ${maps[launch.kind === 'new' ? launch.character.mapId : save?.character.mapId ?? 'ashford'].name}…`} error={error}
     character={launch.kind === 'new' ? launch.character : save?.character} onRetry={conflict ? undefined : () => launchGame(launch)} onBack={enterMenu} />
 
   if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#59443525, #4d35263b), url(${clearing})` }}>
@@ -159,7 +163,7 @@ export function App() {
       <div className="menu-actions">
         <button className="button primary" onClick={() => save ? setConfirmNew(true) : setScreen('creator')}>New Game <span aria-hidden="true">›</span></button>
         <button className="button" disabled={!save} onClick={() => launchGame({ kind: 'load' })}>Load Game <span aria-hidden="true">›</span></button>
-        <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${locations[save.character.checkpoint]}` : 'No saved game'}</p>
+        <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${save.character.checkpoint === 'guild' ? 'Ashford Guild Hall' : maps[save.character.mapId].name}` : 'No saved game'}</p>
         <button className="button menu-exit" onClick={() => setScreen('title')}>Exit</button>
       </div>
     </section>
@@ -174,15 +178,16 @@ export function App() {
   if (!save) return null
   const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
 
-  if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('town') : setScreen('town')} />
+  if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onField={() => travel('field')} onApothecary={() => setScreen('apothecary')} />
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onApothecary={() => setScreen('apothecary')} />
 
-  if (screen === 'apothecary') return <Apothecary character={save.character} vendor={ashfordApothecary} busy={saving} notice={notice} error={error} conflict={conflict}
+  if (screen === 'apothecary') return <Apothecary character={save.character} vendor={save.character.mapId === 'greyhaven' ? greyhavenApothecary : ashfordApothecary} busy={saving} notice={notice} error={error} conflict={conflict}
     onBuy={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory({ kind: 'potion', id: 'smallHealth' })} onReload={enterMenu} />
 
-  if (screen === 'field') return <FieldMap {...mapStatus} onTown={() => travel('town')} onEncounter={encounter => {
-    if (save.character.cleared.includes(encounter.id)) return
+  if (screen === 'field') return <FieldMap {...mapStatus} onTravel={travel} onEncounter={encounter => {
+    const map = maps[save.character.mapId]
+    if (saving || conflict || map.kind === 'town' || !availableEncounters(map, save.character).includes(encounter)) return
     setHunt({ character: save.character, encounter })
     setError('')
     setScreen('hunt')

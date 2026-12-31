@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { armors, drinkPotion, LEVEL_CAP, potionDescription, potionIds, potions, stats, upgradeWeapon, weapons, xpForLevel, type Character, type InventoryItem, type Stats } from './game'
+import { armors, drinkPotion, gearQuality, gearRank, LEVEL_CAP, materialIds, materialNames, qualities, potionDescription, potionIds, potions, stats, upgradeCost, upgradeGear, weapons, xpForLevel, type Character, type InventoryItem, type Stats } from './game'
 import { Coins, Icon, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
 
 interface Props {
@@ -29,7 +29,7 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
     setTab(kind)
     if (kind === 'weapon') select({ kind, id: character.equipped })
     if (kind === 'armor') select({ kind, id: character.armor })
-    if (kind === 'material') select({ kind, id: 'scrap' })
+    if (kind === 'material') select({ kind, id: materialIds.find(id => character.materials[id] > 0) ?? 'scrap' })
     if (kind === 'potion') select({ kind, id: potionIds.find(id => character.potions[id] > 0) ?? 'smallHealth' })
   }
 
@@ -42,13 +42,14 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
     }
   }
 
-  const weapon = selected.kind === 'weapon' ? weapons[selected.id] : null
+  const gear = selected.kind === 'weapon' || selected.kind === 'armor' ? selected : null
   const item = selected.kind === 'weapon' ? weapons[selected.id] : selected.kind === 'armor' ? armors[selected.id] : null
   const potion = selected.kind === 'potion' ? potions[selected.id] : null
   const canDrink = selected.kind === 'potion' && drinkPotion(character, selected.id, vitals.at) !== character
-  const upgraded = selected.kind === 'weapon' ? character.upgrades[selected.id] : 0
+  const upgraded = gear ? gearRank(character, gear) : 0
   const equipped = selected.kind === 'weapon' ? selected.id === character.equipped : selected.kind === 'armor' && selected.id === character.armor
-  const canUpgrade = selected.kind === 'weapon' && equipped && atForge && upgraded === 0 && character.scrap > 0
+  const cost = gear ? upgradeCost(character, gear) : null
+  const canUpgrade = cost && character.materials[cost.id] >= cost.count
 
   return <main className="inventory-page interior page-width">
     <header className="page-heading">
@@ -77,31 +78,32 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
           <Coins amount={character.coins} />
         </div>
         <div className="satchel-slots">
-          {tab === 'weapon' && character.ownedWeapons.map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'weapon', id })}>
-            <Icon kind={weapons[id].icon} /><strong>{weapons[id].name}{character.upgrades[id] ? ' +1' : ''}</strong>{id === character.equipped && <small>Equipped</small>}
+          {tab === 'weapon' && character.ownedWeapons.map(id => <button className={`satchel-slot quality-${weapons[id].quality}`} key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'weapon', id })}>
+            <Icon kind={weapons[id].icon} /><strong>{weapons[id].name}{character.upgrades[id] ? ' +' + character.upgrades[id] : ''}</strong>{id === character.equipped && <small>Equipped</small>}
           </button>)}
-          {tab === 'armor' && character.ownedArmor.map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'armor', id })}>
-            <Icon kind="shield" /><strong>{armors[id].name}</strong>{id === character.armor && <small>Equipped</small>}
+          {tab === 'armor' && character.ownedArmor.map(id => <button className={`satchel-slot quality-${armors[id].quality}`} key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'armor', id })}>
+            <Icon kind="shield" /><strong>{armors[id].name}{character.armorUpgrades[id] ? ` +${character.armorUpgrades[id]}` : ''}</strong>{id === character.armor && <small>Equipped</small>}
           </button>)}
           {tab === 'potion' && potionIds.filter(id => character.potions[id] > 0).map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'potion', id })}>
             <Icon kind={potions[id].icon} /><strong>{potions[id].name}</strong><small>×{character.potions[id]}</small>
           </button>)}
           {tab === 'potion' && potionIds.every(id => character.potions[id] === 0) && <p className="empty-satchel">Your potion pouch is empty.</p>}
-          {tab === 'material' && (character.scrap > 0 ? <button className="satchel-slot" aria-pressed="true" onClick={() => select({ kind: 'material', id: 'scrap' })}><Icon kind="scrap" /><strong>Iron Scrap ×{character.scrap}</strong></button> : <p className="empty-satchel">Your materials pouch is empty.</p>)}
+          {tab === 'material' && materialIds.filter(id => character.materials[id] > 0).map(id => <button key={id} className="satchel-slot" aria-pressed={selected.id === id} onClick={() => select({ kind: 'material', id })}><Icon kind="scrap" /><strong>{materialNames[id]}</strong><small>×{character.materials[id]}</small></button>)}
+          {tab === 'material' && materialIds.every(id => character.materials[id] === 0) && <p className="empty-satchel">Your materials pouch is empty.</p>}
         </div>
         <div className="item-note" aria-label="Selected item">
-          <div><h2>{item?.name ?? potion?.name ?? 'Iron Scrap'}{upgraded ? ' +1' : ''}</h2>
-            {selected.kind === 'material' ? <p>{character.scrap} carried · Spend scrap on weapon upgrades in Ashford.</p> : selected.kind === 'potion' ? <>
+          <div><h2>{item?.name ?? potion?.name ?? (selected.kind === 'material' ? materialNames[selected.id] : '')}{upgraded ? ' +' + upgraded : ''}</h2>
+            {selected.kind === 'material' ? <p>{character.materials[selected.id]} carried · Used to upgrade gear at a town outfitter.</p> : selected.kind === 'potion' ? <>
               <p>{potionDescription(selected.id)} {character.potions[selected.id]} carried.</p>
               {potion && 'turns' in potion.effect && <p>Drink during combat from the skill strip.</p>}
             </> : <>
-              <p>{item?.description}</p>{weapon && <p className="item-mods">{weaponModifiers(weapon.stats, upgraded * 2)}</p>}
-              {(selected.id === 'club' || selected.id === 'maul' || selected.id === 'ironbark') && <p>Dropped by the Moss Troll at the Ruined Arch.</p>}
+              {item && gear && <><p className={`quality-label quality-${item.quality}`}>{qualities[item.quality].name} · Up to +{gearQuality(gear).cap}</p>
+                <p>{item.description}</p><p className="item-mods">{gearModifiers(item.stats, gear.kind, upgraded)}</p></>}
             </>}
           </div>
           {(selected.kind === 'weapon' || selected.kind === 'armor') && <div className="item-actions">
             <button className="button primary" disabled={locked || equipped} onClick={equip}>{equipped ? 'Equipped' : 'Equip'}</button>
-            {weapon && atForge && <button className="button" disabled={locked || !canUpgrade} onClick={() => onChange(upgradeWeapon(character), 'Weapon upgraded · Saved')}>{upgraded ? 'Fully upgraded' : 'Upgrade · 1 Iron Scrap'}</button>}
+            {gear && atForge && <button className="button" disabled={locked || !canUpgrade} onClick={() => onChange(upgradeGear(character, gear), `Upgraded to +${upgraded + 1} · Saved`)}>{cost ? `Upgrade +${upgraded + 1} · ${cost.count} ${materialNames[cost.id]}` : 'Fully upgraded'}</button>}
           </div>}
           {selected.kind === 'potion' && potion && !('turns' in potion.effect) && <button className="button primary" disabled={locked || !canDrink} onClick={() => {
             const updated = drinkPotion(character, selected.id)
@@ -113,7 +115,9 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
   </main>
 }
 
-function weaponModifiers(modifiers: Partial<Stats>, upgrade: number) {
-  const { power = 0, armor, mana, critChance, critDamage } = modifiers
-  return [`+${power + upgrade} Attack`, armor && `+${armor} Armor`, mana && `+${mana} Mana`, critChance && `+${critChance}% Crit Chance`, critDamage && `+${critDamage}% Crit Damage`].filter(Boolean).join(' · ')
+function gearModifiers(modifiers: Partial<Stats>, kind: 'weapon' | 'armor', rank: number) {
+  const { power = 0, armor = 0, mana, health, critChance, critDamage } = modifiers
+  const attack = power + (kind === 'weapon' ? rank * 2 : 0)
+  const defense = armor + (kind === 'armor' ? rank : 0)
+  return [attack && `+${attack} Attack`, defense && `+${defense} Armor`, health && `+${health} Health`, mana && `+${mana} Mana`, critChance && `+${critChance}% Crit Chance`, critDamage && `+${critDamage}% Crit Damage`].filter(Boolean).join(' · ')
 }

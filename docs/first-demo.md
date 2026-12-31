@@ -1,6 +1,6 @@
 # Deedborn playable demo
 
-The demo follows a named character through Ashford’s Guild Hall, a safe town map, and the North Road. The player can equip weapons and armor at the outfitter, choose an encounter on the road, earn XP and a material drop, and reload their progress from browser storage.
+The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 20. This document records the gameplay rules for this region and future maps.
 
 ## Screen flow
 
@@ -16,10 +16,10 @@ flowchart TD
     GameLoad -->|New character| Guild[Guildmaster dialogue]
     GameLoad -->|Existing checkpoint| Guild
     GameLoad -->|Existing checkpoint| Town[Safe town map]
-    GameLoad -->|Existing checkpoint| Field[North Road field map]
+    GameLoad -->|Existing checkpoint| Field[Field or dungeon map]
     Guild -->|Finish greeting| Town
     Town <-->|Talk to Elowen| Guild
-    Town <-->|Visit Brenn| Outfitter[Inventory and forge]
+    Town <-->|Visit the outfitter| Outfitter[Inventory and upgrades]
     Town <-->|Buy potions| Apothecary[Potion vendor]
     Town <-->|Inspect and invest| Atlas[Skill tree atlas]
     Town <-->|Travel through the North Gate| Field
@@ -34,72 +34,91 @@ flowchart TD
 | Game loading | Load scene art and restore or initialize a session. A new character arrives at the Guild Hall. A loaded character resumes at their saved checkpoint. |
 | Guild Hall | Guildmaster Elowen welcomes the character by name in a short visual-novel conversation. Portraits stand on a painted hall backdrop, with dialogue on a parchment strip. Returning later lets the player talk to Elowen again. |
 | Ashford | A safe town map with the Guild Hall, Outfitter Brenn, the apothecary, and the North Gate. Health and mana recover faster here. Town NPCs provide places to introduce future quests. |
-| North Road | A starter field marked **Recommended Lv. 1–3**. The level on each enemy portrait identifies that encounter’s tier, and the label gives its XP reward. Select a portrait to start the battle. The level 5 boss has its own portrait. |
+| North Road | A starter field marked **Recommended Lv. 1–3**. The level on each enemy portrait identifies that encounter’s tier, and the label gives its XP reward. Select a portrait to start the battle. The level 5 Moss Troll from Briarwood appears as a wanderer. |
 | Battle | The full-width stage follows the [approved battle reference](deedborn-battle-reference.png). Click or tap a skill card to select it. Double-click or double-tap that card to act. The Battle Log opens a turn-by-turn parchment journal. |
-| Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons at the Ashford forge. |
+| Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
 | Apothecary | Buy recovery or buff potions with coins. Show the amount carried, price, and effect before buying. |
-| Skill Tree | Drag and zoom an inked atlas of 24 interconnected nodes around one common origin. Select a node to read its effect, then invest a point if the path is connected. |
+| Skill Tree | Drag and zoom an inked atlas of 48 interconnected nodes around one common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
 
 ## Maps, encounters, and leveling
 
-- **Ashford is safe.** Its map presents NPCs and services. Combat opens when the player chooses a monster encounter on a field map.
-- **Field recommendations describe regular enemies.** Use the lowest and highest regular encounter levels for the map’s recommendation. Give each encounter a stable ID, enemy type, level, and map position. A field with a boss has one boss encounter above the regular range, with its own reward table. Players can enter the field at any character level.
-- **North Road tiers.** The map holds ten level 1 goblins, two level 2 goblins, two level 3 goblins, and one level 5 Moss Troll. Regular goblins award 1, 2, or 3 XP according to their level. The Moss Troll awards **5 XP**. Every victory also awards one Iron Scrap and clears that encounter for the current field visit. An unfinished fight can be retried.
-- **Field visits.** Leaving a field and travelling back repopulates its regular enemies and its single boss. Returning from combat, opening game screens, or reloading the field checkpoint resumes the current visit. Defeated portraits stay cleared until the next visit.
-- **XP requirements grow by 40% per level.** Use `round(10 × 1.4^(level − 1))` for the XP needed from the current level to the next. The first five requirements are **10, 14, 20, 27, and 38 XP**. Ten level 1 victories complete the first threshold. Regular enemy XP is the greater of its level and `floor(1.38^(enemy level − 1))`. A boss can set its own XP reward.
-- **One point per level.** The player receives a point at character creation and another for each level earned, through the initial cap of 99. Points can unlock an active skill, a conditional passive, or an always-on stat node. [Full skill tree design](skill-tree.md)
+| Map | Recommended levels | Dungeon boss |
+| --- | --- | --- |
+| Ashford | Safe town | |
+| North Road | 1–3 | |
+| Briarwood | 4–6 | |
+| Stonecut Pass | 7–9 | |
+| Old Quarry | 8–11 | Quarry Colossus, level 13 |
+| Greyhaven | Safe town | |
+| Blackfen | 10–13 | |
+| Sunken Crypt | 12–16 | Crypt Keeper, level 18 |
+| Cinder Heights | 14–20 | |
+| Ember Vault | 17–20 | Furnace Guardian, level 22 |
+
+The main route runs from Ashford through North Road, Briarwood, and Stonecut Pass to Greyhaven, then through Blackfen and Cinder Heights. Old Quarry branches from Stonecut Pass, Sunken Crypt from Blackfen, and Ember Vault from Cinder Heights. Routes work in both directions. Town NPCs provide places to introduce future quests.
+
+- **Recommended range.** Use the lowest and highest regular encounter levels. A player can travel through an area at any level. Above the upper end of the range, the map shows no monsters, including wanderers and dungeon bosses.
+- **Field encounters.** Maps can hold multiple placements of the same enemy type. A standout field encounter is an ordinary enemy from a higher-level area with its usual stats and loot rules. North Road has ten level 1 goblins, two level 2 goblins, two level 3 goblins, and a level 5 Moss Troll from Briarwood. Victories clear encounters for the visit. Leaving and re-entering repopulates the field while the player is in range.
+- **Dungeons.** Each has one true boss, the highest-level enemy on the map. Bosses award extra XP and coins, guaranteed gear, extra materials, and chance-based bonus loot. Regular dungeon encounters also yield upgrade materials and can drop gear.
+- **Dungeon reset.** Leaving a partly or fully cleared dungeon starts an 18-minute reset timer. Returning sooner restores only uncleared encounters. Leaving again starts a new period away. After 18 minutes away, the entire dungeon repopulates on entry if the player is in range. The timer and cleared encounters survive saving and reloading. Returning from combat or opening another screen counts as the same visit.
+- **XP.** Each level requires 40% more XP before rounding. Use `round(10 × 1.4^(level − 1))` for the threshold. The first five thresholds are 10, 14, 20, 27, and 38. Ten level 1 victories at 1 XP each earn level 2. Regular XP is the greater of the enemy level and `floor(1.38^(enemy level − 1))`. Dungeon encounters award 28% more before rounding. Dungeon bosses award three times the regular XP for their level.
+- **Classless allocation.** The tree has 48 demo nodes. Start at level 1 with one point and earn one per level through the initial cap of 99. Active moves, conditional passives, and always-on stat nodes cost one point each. The full game targets at least 400 unlockable nodes. [Skill tree design](skill-tree.md)
 
 ## Equipment and character stats
 
-The character sheet totals **base stats + weapon modifiers + armor modifiers + always-on stat nodes**. A weapon upgrade adds to that item’s attack power. Conditional passives change outcomes when their trigger is met. For example, Guard Training reduces the first unblocked heavy hit of a fight. Health, mana, attack power, armor, critical chance, and critical damage are displayed in town.
+Health, mana, attack power, armor, critical chance, and critical damage come from level-adjusted base stats, equipped weapons and armor, item upgrades, and allocated stat nodes. Each level after level 1 adds 2 base HP. Every two levels after level 1 add 1 base mana and 1 attack power, and every five add 1 armor. Conditional passives apply when their combat trigger is met. The starting weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome. Clubs and mauls can drop from Moss Trolls. A staff or tome supplies a mana-powered cast, and sword and shield allows learned shield moves.
 
-| Weapon family | Demo behavior |
-| --- | --- |
-| Sword and shield | Supplies protection and allows shield skills. |
-| Axe | Heavy basic hits and a higher critical damage modifier. |
-| Spear | The largest base attack bonus among the starting weapons. |
-| Bow | A higher critical chance modifier. |
-| Staff | Supplies mana and casts Ember Bolt. |
-| Sorcerer’s tome | Supplies more mana and casts Runic Burst at a higher mana cost. |
+| Quality | Max rank | Material for this rank |
+| --- | ---: | --- |
+| Normal | +1 | 1 Iron Scrap |
+| Uncommon (green) | +2 | 2 Briar Resin |
+| Rare (blue) | +3 | 2 Quarry Slate |
+| Mythical | +4 | 2 Crypt Silver |
+| Legendary | +5 | 2 Ember Glass |
+| Unique | +6 | 2 Vault Core |
 
-The demo gives the player a leather jerkin that adds armor and a padded coat that adds maximum health. The Moss Troll guarantees a **Mosswood Club** and makes one bonus roll per victory. The **Knotwood Maul** has a **10%** chance, the **Ironbark Coat** has a **30%** chance, and the other **60%** yields the guaranteed loot alone. From the victory screen, select gear to open it in Inventory. A repeat drop of owned gear is marked **Already owned** and opens the existing item. The club and maul can be equipped between encounters and upgraded at the Ashford forge. The coat adds 6 max health and 1 armor. The wider equipment loop can introduce weapon and armor crafting and additional upgrade tiers.
+Upgrade owned gear one rank at a time at either town outfitter. Each weapon rank adds 2 Attack Power, and each armor rank adds 1 Armor. The three dungeons introduce Quarry Slate, Crypt Silver, and Vault Core. Cinder Heights supplies Ember Glass. Later dungeons can supply earlier materials after the player outlevels their original maps.
+
+Victory loot goes straight to the satchel. Selecting a drop in the results opens it in Inventory. Repeat gear drops open the owned item. Mosswood Club, Ironbark Coat, and Knotwood Maul can drop from any Moss Troll at 38%, 18%, and 8% respectively. The Quarry Colossus guarantees Slate Cleaver, the Crypt Keeper guarantees Cryptbound Tome, and the Furnace Guardian guarantees Furnace Oath.
 
 ## Recovery, potions, and coins
 
-Current health and mana belong to the character and carry between encounters. Apply passive recovery outside combat according to the character’s location. Combat uses turns for recovery skills and consumables. On defeat, the demo returns the character to a safe settlement with 1 HP and the mana they had left. Settle elapsed recovery at the departure location before changing to the new location’s rate.
+Health and mana carry between encounters. Outside combat, recover 1 HP per 20 seconds and 1 mana per 16 seconds on fields and in dungeons. Safe towns recover 1 HP per 5 seconds and 1 mana per 4 seconds. Settle elapsed recovery at the departure location and cap current resources at the new maximum when equipment changes. On defeat, return to the last visited town with 1 HP and remaining mana.
 
-| Location | Demo health recovery | Demo mana recovery |
-| --- | --- | --- |
-| Field | 1 HP per 20 seconds | 1 mana per 16 seconds |
-| Safe settlement | 1 HP per 5 seconds | 1 mana per 4 seconds |
+| Grade | HP restored | Mana restored | Price per potion | Source |
+| --- | ---: | ---: | ---: | --- |
+| Diluted | 8 | 4 | 2 coins | Ashford |
+| Low | 12 | 6 | 3 coins | Ashford |
+| Mid | 18 | 9 | 5 coins | Ashford or Greyhaven |
+| High | 28 | 14 | 8 coins | Greyhaven |
+| Superior | 44 | 22 | 13 coins | Greyhaven |
+| Perfect | Full | Full | | Dungeon bosses |
 
-Recovery potion grades trade price for a larger amount restored. Drink one from the satchel outside battle or use its card during combat. A potion used in combat takes the player’s turn. Buff potions apply for a set number of turns in the current fight. A second dose of the same buff refreshes its duration.
+A dungeon boss has a 0.5% chance to drop Perfect HP and a 0.5% chance to drop Perfect Mana, with at most one Perfect potion per victory. Drink recovery potions from the satchel or use them in battle as a turn. Both vendors sell Ironhide Draught and Battle Draught for 4 coins. They grant 3 armor for three enemy turns or 3 attack power for the next three player turns, respectively. Another dose refreshes the duration.
 
-| Potion | Demo effect | Ashford price |
-| --- | --- | ---: |
-| Minor Health Potion | Restore 8 HP | 2 coins |
-| Greater Health Potion | Restore 18 HP | 5 coins |
-| Minor Mana Potion | Restore 4 mana | 2 coins |
-| Greater Mana Potion | Restore 9 mana | 5 coins |
-| Ironhide Draught | Gain 3 armor for three enemy turns, starting immediately | 4 coins |
-| Battle Draught | Gain 3 attack power for the next three player turns | 4 coins |
-
-Set prices, potion strengths, and vendor stock in data so later areas can reuse the same purchase and consumption rules. The demo starts new players with four coins and one minor potion of each recovery type. North Road goblins award 1, 2, or 3 coins on victory by level. The Moss Troll awards six. Encounters can configure their own bounded coin payouts. Save a victory’s coin payout with its other rewards and cleared marker.
+Start with four coins and one Diluted potion of each type. Monsters pay a small amount of coins by level and encounter settings. Save coins, XP, items, and cleared state together when a player wins.
 
 ## Browser saves
 
-Use **one IndexedDB slot**. A versioned snapshot holds the avatar and name, XP, level, allocations, inventory, equipment, upgrades, materials, cleared encounter IDs, location, health, mana, potion counts, and coins. Save health, mana, and potion consumption after each resolved turn. A refresh during combat restores the field checkpoint with the character’s last committed resources, and the unfinished encounter restarts when selected. **Save and Exit** waits for the write to finish, and replacing an occupied slot requires confirmation. Earlier saves initialize recovery values and the demo starter supplies on load. [MDN on IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
+Keep one IndexedDB slot. Schema 6 stores the current map, last town, dungeon records and departure times, and expanded item and material counts alongside the avatar, name, level, XP, skill choices, equipment, health, mana, and coins. Previous saves map their checkpoint to Ashford or North Road and retain items, upgrades, and existing potion counts.
+
+Save resource changes after each resolved turn. A reload during combat resumes the map with the player’s last committed resources. Selecting the encounter again starts a new fight. **Save and Exit** waits for storage to finish, and replacing an occupied slot requires confirmation.
 
 ## Demo acceptance
 
-1. Name a character, hear Elowen use that name, then arrive in safe Ashford. Reopen the guild dialogue or visit the outfitter from the town map.
-2. Pan and zoom the tree, select and invest from the origin, and open the satchel to verify a stat change. Equip a staff or tome and see the mana cost in battle.
-3. Walk through the North Gate and check the recommended range, regular encounter tiers, and boss level. Verify that a level 1, 2, and 3 fight awards its listed XP. Ten distinct level 1 victories earn level 2.
-4. Defeat the boss and verify the 5 XP reward and guaranteed club. Open the dropped gear from the victory screen. Save and reload to verify that the gear and cleared portrait persist for this visit.
-5. Return to Ashford and enter the North Road again. Verify that the regular portraits and one boss portrait reappear and the player keeps their XP and loot.
-6. Finish a fight with partial HP and mana, then begin another with the saved amounts. Use a potion during combat, see the count decrease, and reload to verify the consumption persists. Check that Ashford recovers faster than the road, and spend fight coins at the apothecary.
+1. Create and name a character, finish Elowen’s dialogue, buy a potion, and find the North Gate.
+2. Win ten level 1 encounters to reach level 2. Confirm a portrait stays gone within a field visit and returns after leaving and re-entering.
+3. Inspect the North Road troll as a wanderer with regular enemy rewards. An overleveled character can still cross North Road with all encounters suppressed.
+4. In a dungeon, clear a regular encounter and leave. Re-enter before the reset and verify the cleared enemy stays gone. Leave again and re-enter after 18 minutes to verify the full roster returns. Check the same behavior after reloading.
+5. Verify weapon and armor modifiers, upgrade costs, material drops, both vendors’ potion grades, and the higher rewards for true bosses.
+6. Pan and zoom the atlas, allocate from the origin and across branches, and check the effects in battle or on the character sheet.
+7. Follow the region into the level 17–20 range and verify that character progression still uses the level-99 rules.
+
+## Next milestone
+
+Design forging to create new weapons and armor from materials. The current outfitter upgrades gear the player already owns. Define recipes, unlock requirements, and how forging determines item quality in that milestone.
 
 ## Battle art
 

@@ -7,6 +7,11 @@ const points: Record<SkillPoint, [number, number, string]> = {
   vigor: [536, 586, '✚'], hardiness: [330, 532, '✚'], mend: [409, 705, '✚'], fieldcraft: [277, 789, '✧'], reserve: [447, 894, '❖'],
   focus: [655, 720, '❖'], kindle: [660, 883, '✹'], embers: [552, 1012, '✧'], spark: [784, 1035, '✦'],
   precision: [933, 638, '✥'], severity: [1091, 610, '✹'], trip: [841, 755, '↪'], footwork: [903, 926, '✧'], aim: [1095, 891, '✥'],
+  bulwark: [2, 307, '◈'], ironWall: [3, 233, '◈'], ironBrawn: [7, 363, '✚'], firmFooting: [1, 158, '◈'], veteranWard: [9, 105, '✚'],
+  keenSteel: [2, 1148, '✦'], hammerHand: [3, 1245, '✦'], battleRhythm: [6, 1330, '✥'], press: [2, 1266, '✦'], hardBlow: [20, 1384, '✹'],
+  roadHeart: [8, 194, '✚'], secondWind: [10, 112, '✚'], breathingRoom: [5, 133, '❖'], tonicLore: [8, 205, '✚'], wellKeeping: [7, 324, '❖'],
+  candlewick: [4, 473, '❖'], firebrand: [3, 575, '✦'], furnace: [3, 775, '✦'], deepWell: [6, 909, '❖'], emberSight: [8, 1011, '✥'],
+  deadeye: [7, 1210, '✥'], cutThrough: [20, 1321, '✹'], hunterStep: [6, 1229, '✥'], finisher: [25, 1353, '✹'],
 }
 
 const skillIds = Object.keys(skills) as Skill[]
