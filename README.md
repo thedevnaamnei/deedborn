@@ -21,9 +21,7 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 ## Classless progression
 
-One extensive skill tree connects weapons, guard, movement, remedies, hexes, and fire. Active nodes unlock moves the player can choose. Passive nodes trigger automatically when their conditions are met or change how an active skill works. Links between branches let the player build around an interaction they discover in battle.
-
-For example, use **Brace** to block a heavy swing, then follow with **Shield Bash**. A fire passive could make that counter ignite the attacker, opening up **Kindle** on a later turn. A build with **Mend** could focus on surviving longer fights.
+One shared skill tree connects weapons, guard, movement, remedies, hexes, and fire. Everyone starts at the same point. Active nodes unlock moves, passive nodes modify them, and bridges between disciplines let players put together combinations like a shield counter that sets the attacker ablaze. Larger passives can change the rules of a build and ask the player to accept a trade-off. [Read the skill tree design draft](docs/skill-tree.md).
 
 ## Art, animation, and customization
 
