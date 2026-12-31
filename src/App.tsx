@@ -126,7 +126,9 @@ export function App() {
 
   function travel(checkpoint: Checkpoint) {
     if (!save) return
-    void persist({ ...save.character, checkpoint }, '', checkpoint)
+    const character = save.character
+    const enteringField = checkpoint === 'field' && character.checkpoint !== 'field'
+    void persist({ ...character, checkpoint, cleared: enteringField ? [] : character.cleared }, '', checkpoint)
   }
 
   function openInventory(item?: InventoryItem) {

@@ -137,7 +137,8 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
           <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${enemy.scrap} Iron Scrap${reward === 'saved' ? ' · Saved' : ''}` : 'Return to Ashford to change equipment or try another encounter.'}</p>
           {reward === 'saved' && loot.length > 0 && <ul className="loot-list" aria-label="Gear drops">{loot.map(item => {
             const details = lootDetails(item)
-            return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong></button></li>
+            const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : character.ownedArmor.includes(item.id)
+            return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{owned && <small>Already owned</small>}</button></li>
           })}</ul>}
           {error && <p className="battle-error" role="alert">{error}</p>}
         </div>

@@ -44,7 +44,8 @@ Exit leaves the browser game session through its menus. Browsers generally restr
 
 - **Ashford is safe.** Its map presents NPCs and services. Combat opens when the player chooses a monster encounter on a field map.
 - **Field recommendations describe regular enemies.** Use the lowest and highest regular encounter levels for the map’s recommendation. Give each encounter a stable ID, enemy type, level, and map position. A field with a boss has one boss encounter above the regular range, with its own reward table. Players can enter the field at any character level.
-- **North Road tiers.** The map holds ten level 1 goblins, two level 2 goblins, two level 3 goblins, and one level 5 Moss Troll. Regular goblins award 1, 2, or 3 XP according to their level. The Moss Troll awards **5 XP**. Every victory also awards one Iron Scrap, removes that encounter’s portrait from the map, and saves the reward. An unfinished fight can be retried.
+- **North Road tiers.** The map holds ten level 1 goblins, two level 2 goblins, two level 3 goblins, and one level 5 Moss Troll. Regular goblins award 1, 2, or 3 XP according to their level. The Moss Troll awards **5 XP**. Every victory also awards one Iron Scrap and clears that encounter for the current field visit. An unfinished fight can be retried.
+- **Field visits.** Leaving a field and travelling back repopulates its regular enemies and its single boss. Returning from combat, opening game screens, or reloading the field checkpoint resumes the current visit. Defeated portraits stay cleared until the next visit.
 - **XP requirements grow by 40% per level.** Use `round(10 × 1.4^(level − 1))` for the XP needed from the current level to the next. The first five requirements are **10, 14, 20, 27, and 38 XP**. Ten level 1 victories complete the first threshold. Regular enemy XP is the greater of its level and `floor(1.38^(enemy level − 1))`. A boss can set its own XP reward.
 - **One point per level.** The player receives a point at character creation and another for each level earned, through the initial cap of 99. Points can unlock an active skill, a conditional passive, or an always-on stat node. [Full skill tree design](skill-tree.md)
 
@@ -61,7 +62,7 @@ The character sheet totals **base stats + weapon modifiers + armor modifiers + a
 | Staff | Supplies mana and casts Ember Bolt. |
 | Sorcerer’s tome | Supplies more mana and casts Runic Burst at a higher mana cost. |
 
-The demo gives the player a leather jerkin that adds armor and a padded coat that adds maximum health. The Moss Troll guarantees a **Mosswood Club** and makes one bonus roll. The **Knotwood Maul** has a **10%** chance, the **Ironbark Coat** has a **30%** chance, and the other **60%** yields the guaranteed loot alone. From the victory screen, select a dropped item to open it in Inventory. The club and maul can be equipped between encounters and upgraded at the Ashford forge. The coat adds 6 max health and 1 armor. The wider equipment loop can introduce weapon and armor crafting and additional upgrade tiers.
+The demo gives the player a leather jerkin that adds armor and a padded coat that adds maximum health. The Moss Troll guarantees a **Mosswood Club** and makes one bonus roll per victory. The **Knotwood Maul** has a **10%** chance, the **Ironbark Coat** has a **30%** chance, and the other **60%** yields the guaranteed loot alone. From the victory screen, select gear to open it in Inventory. A repeat drop of owned gear is marked **Already owned** and opens the existing item. The club and maul can be equipped between encounters and upgraded at the Ashford forge. The coat adds 6 max health and 1 armor. The wider equipment loop can introduce weapon and armor crafting and additional upgrade tiers.
 
 ## Browser saves
 
@@ -72,7 +73,8 @@ Use **one IndexedDB slot**. A versioned snapshot holds the avatar and name, XP, 
 1. Name a character, hear Elowen use that name, then arrive in safe Ashford. Reopen the guild dialogue or visit the outfitter from the town map.
 2. Pan and zoom the tree, select and invest from the origin, and open the satchel to verify a stat change. Equip a staff or tome and see the mana cost in battle.
 3. Walk through the North Gate and check the recommended range, regular encounter tiers, and boss level. Verify that a level 1, 2, and 3 fight awards its listed XP. Ten distinct level 1 victories earn level 2.
-4. Defeat the boss once and verify the 5 XP reward and guaranteed club. Open the dropped gear from the victory screen. Save and reload to verify that the gear and the cleared portrait persist.
+4. Defeat the boss and verify the 5 XP reward and guaranteed club. Open the dropped gear from the victory screen. Save and reload to verify that the gear and cleared portrait persist for this visit.
+5. Return to Ashford and enter the North Road again. Verify that the regular portraits and one boss portrait reappear and the player keeps their XP and loot.
 
 ## Battle art
 

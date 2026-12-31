@@ -49,6 +49,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has fourteen goblin encounters and one Moss Troll boss. A win removes the encounter and saves its rewards. The boss awards 5 XP, drops its Mosswood Club, and rolls for bonus gear. [Read the demo plan](docs/first-demo.md).
+The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has fourteen goblin encounters and one Moss Troll boss per visit. A win clears the encounter until the player leaves the field and travels back. The boss awards 5 XP, drops its Mosswood Club, and rolls for bonus gear. [Read the demo plan](docs/first-demo.md).
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).
