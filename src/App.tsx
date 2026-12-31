@@ -96,6 +96,7 @@ export function App() {
     setError('')
     try {
       const updated = character.vitals === save.character.vitals ? carryVitals(save.character, character) : character
+      if (updated.mapId !== save.character.mapId) await loadImage(mapArt[updated.mapId]).catch(() => undefined)
       setSave(await writeSave(updated, save.revision))
       setNotice(message)
       if (destination) setScreen(destination)
