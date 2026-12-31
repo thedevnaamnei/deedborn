@@ -20,6 +20,7 @@ flowchart TD
     Guild -->|Finish greeting| Town
     Town <-->|Talk to Elowen| Guild
     Town <-->|Visit Brenn| Outfitter[Inventory and forge]
+    Town <-->|Buy potions| Apothecary[Potion vendor]
     Town <-->|Inspect and invest| Atlas[Skill tree atlas]
     Town <-->|Travel through the North Gate| Field
     Field -->|Choose an encounter| Battle[Turn-based battle]
@@ -32,10 +33,11 @@ flowchart TD
 | Character creator | A required character name, male and female body presets, ten faces, ten hairstyles, skin and hair colors, and a live paper standee. Use selectable thumbnails on desktop and touch. |
 | Game loading | Load scene art and restore or initialize a session. A new character arrives at the Guild Hall. A loaded character resumes at their saved checkpoint. |
 | Guild Hall | Guildmaster Elowen welcomes the character by name in a short visual-novel conversation. Portraits stand on a painted hall backdrop, with dialogue on a parchment strip. Returning later lets the player talk to Elowen again. |
-| Ashford | A safe town map with the Guild Hall, Outfitter Brenn, and the North Gate. Town NPCs provide places to introduce future quests. |
+| Ashford | A safe town map with the Guild Hall, Outfitter Brenn, the apothecary, and the North Gate. Health and mana recover faster here. Town NPCs provide places to introduce future quests. |
 | North Road | A starter field marked **Recommended Lv. 1–3**. The level on each enemy portrait identifies that encounter’s tier, and the label gives its XP reward. Select a portrait to start the battle. The level 5 boss has its own portrait. |
 | Battle | The full-width stage follows the [approved battle reference](deedborn-battle-reference.png). Click or tap a skill card to select it. Double-click or double-tap that card to act. The Battle Log opens a turn-by-turn parchment journal. |
-| Inventory | Select an item in the Weapons, Armor, or Materials section of the satchel to see its stats and available actions. Equip gear from either map and upgrade an equipped weapon at the Ashford forge. Open Inventory directly from a victory’s loot. |
+| Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons at the Ashford forge. |
+| Apothecary | Buy recovery or buff potions with coins. Show the amount carried, price, and effect before buying. |
 | Skill Tree | Drag and zoom an inked atlas of 24 interconnected nodes around one common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
@@ -64,9 +66,31 @@ The character sheet totals **base stats + weapon modifiers + armor modifiers + a
 
 The demo gives the player a leather jerkin that adds armor and a padded coat that adds maximum health. The Moss Troll guarantees a **Mosswood Club** and makes one bonus roll per victory. The **Knotwood Maul** has a **10%** chance, the **Ironbark Coat** has a **30%** chance, and the other **60%** yields the guaranteed loot alone. From the victory screen, select gear to open it in Inventory. A repeat drop of owned gear is marked **Already owned** and opens the existing item. The club and maul can be equipped between encounters and upgraded at the Ashford forge. The coat adds 6 max health and 1 armor. The wider equipment loop can introduce weapon and armor crafting and additional upgrade tiers.
 
+## Recovery, potions, and coins
+
+Current health and mana belong to the character and carry between encounters. Apply passive recovery outside combat according to the character’s location. Combat uses turns for recovery skills and consumables. On defeat, the demo returns the character to a safe settlement with 1 HP and the mana they had left. Settle elapsed recovery at the departure location before changing to the new location’s rate.
+
+| Location | Demo health recovery | Demo mana recovery |
+| --- | --- | --- |
+| Field | 1 HP per 20 seconds | 1 mana per 16 seconds |
+| Safe settlement | 1 HP per 5 seconds | 1 mana per 4 seconds |
+
+Recovery potion grades trade price for a larger amount restored. Drink one from the satchel outside battle or use its card during combat. A potion used in combat takes the player’s turn. Buff potions apply for a set number of turns in the current fight. A second dose of the same buff refreshes its duration.
+
+| Potion | Demo effect | Ashford price |
+| --- | --- | ---: |
+| Minor Health Potion | Restore 8 HP | 2 coins |
+| Greater Health Potion | Restore 18 HP | 5 coins |
+| Minor Mana Potion | Restore 4 mana | 2 coins |
+| Greater Mana Potion | Restore 9 mana | 5 coins |
+| Ironhide Draught | Gain 3 armor for three enemy turns, starting immediately | 4 coins |
+| Battle Draught | Gain 3 attack power for the next three player turns | 4 coins |
+
+Set prices, potion strengths, and vendor stock in data so later areas can reuse the same purchase and consumption rules. The demo starts new players with four coins and one minor potion of each recovery type. North Road goblins award 1, 2, or 3 coins on victory by level. The Moss Troll awards six. Encounters can configure their own bounded coin payouts. Save a victory’s coin payout with its other rewards and cleared marker.
+
 ## Browser saves
 
-Use **one IndexedDB slot**. A versioned snapshot holds the avatar and name, XP, level, allocations, inventory, equipment, upgrades, materials, cleared encounter IDs, and location. An encounter victory saves its clear marker, item and material drops, and XP together. A refresh during combat restores the field checkpoint. **Save and Exit** waits for the write to finish, and replacing an occupied slot requires confirmation. Saves from the repeatable-encounter demo keep their previous progress and start with the new encounter markers available. [MDN on IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
+Use **one IndexedDB slot**. A versioned snapshot holds the avatar and name, XP, level, allocations, inventory, equipment, upgrades, materials, cleared encounter IDs, location, health, mana, potion counts, and coins. Save health, mana, and potion consumption after each resolved turn. A refresh during combat restores the field checkpoint with the character’s last committed resources, and the unfinished encounter restarts when selected. **Save and Exit** waits for the write to finish, and replacing an occupied slot requires confirmation. Earlier saves initialize recovery values and the demo starter supplies on load. [MDN on IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API)
 
 ## Demo acceptance
 
@@ -75,6 +99,7 @@ Use **one IndexedDB slot**. A versioned snapshot holds the avatar and name, XP, 
 3. Walk through the North Gate and check the recommended range, regular encounter tiers, and boss level. Verify that a level 1, 2, and 3 fight awards its listed XP. Ten distinct level 1 victories earn level 2.
 4. Defeat the boss and verify the 5 XP reward and guaranteed club. Open the dropped gear from the victory screen. Save and reload to verify that the gear and cleared portrait persist for this visit.
 5. Return to Ashford and enter the North Road again. Verify that the regular portraits and one boss portrait reappear and the player keeps their XP and loot.
+6. Finish a fight with partial HP and mana, then begin another with the saved amounts. Use a potion during combat, see the count decrease, and reload to verify the consumption persists. Check that Ashford recovers faster than the road, and spend fight coins at the apothecary.
 
 ## Battle art
 

@@ -1,17 +1,18 @@
-import { armorIds, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, locations, northRoad, skills, startingArmor, startingUpgrades, startingWeapons, weaponIds, xpForLevel, type Character, type Weapon } from './game'
+import { armorIds, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, locations, northRoad, potionIds, skills, STARTING_COINS, startingArmor, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, xpForLevel, type Character, type Weapon } from './game'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
 
 export interface SaveRecord {
-  schemaVersion: 4
+  schemaVersion: 5
   revision: number
   savedAt: string
   character: Character
 }
 
-type OldCharacter = Omit<Character, 'ownedWeapons' | 'ownedArmor' | 'cleared' | 'upgrades'>
+type PreRecoveryCharacter = Omit<Character, 'coins' | 'potions' | 'vitals'>
+type OldCharacter = Omit<PreRecoveryCharacter, 'ownedWeapons' | 'ownedArmor' | 'cleared' | 'upgrades'>
 type LegacySave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
   schemaVersion: 1
   character: Omit<OldCharacter, 'armor' | 'checkpoint'> & { checkpoint: 'camp'; upgrades: Record<'sword' | 'spear', 0 | 1> }
@@ -22,8 +23,9 @@ type PreviousSave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
 }
 type EncounterSave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
   schemaVersion: 3
-  character: Omit<Character, 'ownedArmor' | 'upgrades'> & { upgrades: Record<Exclude<Weapon, 'maul'>, 0 | 1> }
+  character: Omit<PreRecoveryCharacter, 'ownedArmor' | 'upgrades'> & { upgrades: Record<Exclude<Weapon, 'maul'>, 0 | 1> }
 }
+type PreRecoverySave = Omit<SaveRecord, 'schemaVersion' | 'character'> & { schemaVersion: 4; character: PreRecoveryCharacter }
 
 export class SaveConflict extends Error {
   constructor() {
@@ -37,8 +39,8 @@ function integerBetween(value: unknown, min: number, max: number): value is numb
 
 function validateSave(value: unknown): SaveRecord | null {
   if (value === undefined) return null
-  const save = value as Partial<SaveRecord | LegacySave | PreviousSave | EncounterSave> | null
-  let character: Character | undefined
+  const save = value as Partial<SaveRecord | LegacySave | PreviousSave | EncounterSave | PreRecoverySave> | null
+  let character: PreRecoveryCharacter | undefined
   if (save?.schemaVersion === 1 && save.character?.checkpoint === 'camp') {
     const stored = save.character
     character = { ...stored, armor: 'jerkin', checkpoint: 'town', xp: Math.floor(stored.xp / (40 * stored.level) * xpForLevel(stored.level)), upgrades: { ...startingUpgrades, ...stored.upgrades }, cleared: [], ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor] }
@@ -48,7 +50,7 @@ function validateSave(value: unknown): SaveRecord | null {
   } else if (save?.schemaVersion === 3 && save.character) {
     const stored = save.character
     character = { ...stored, upgrades: { ...startingUpgrades, ...stored.upgrades }, ownedArmor: [...startingArmor] }
-  } else if (save?.schemaVersion === 4) {
+  } else if (save?.schemaVersion === 4 || save?.schemaVersion === 5) {
     character = save.character
   }
   const avatar = character?.avatar
@@ -72,7 +74,17 @@ function validateSave(value: unknown): SaveRecord | null {
     || !integerBetween(character.scrap, 0, max) || !integerBetween(character.victories, 0, max) || !Object.prototype.hasOwnProperty.call(locations, character.checkpoint)) {
     throw new Error('The local save could not be read. Check your browser storage and try again.')
   }
-  return { schemaVersion: 4, revision: save.revision, savedAt: save.savedAt, character }
+  if (save.schemaVersion !== 5) {
+    const migrated: Character = { ...character, coins: STARTING_COINS, potions: { ...startingPotions }, vitals: { health: 1, mana: 0, at: Date.now() } }
+    const { health, mana } = stats(migrated)
+    return { schemaVersion: 5, revision: save.revision, savedAt: save.savedAt, character: { ...migrated, vitals: { ...migrated.vitals, health, mana } } }
+  }
+  const current = save.character!
+  if (!integerBetween(current.coins, 0, max) || !potionIds.every(id => integerBetween(current.potions?.[id], 0, max)) || !integerBetween(current.vitals?.at, 0, max)
+    || !Number.isFinite(current.vitals.health) || current.vitals.health < 1 || !Number.isFinite(current.vitals.mana) || current.vitals.mana < 0) {
+    throw new Error('The local save could not be read. Check your browser storage and try again.')
+  }
+  return { schemaVersion: 5, revision: save.revision, savedAt: save.savedAt, character: current }
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -121,7 +133,7 @@ export async function writeSave(character: Character, expectedRevision: number |
         try {
           const current = validateSave(read.result)
           if ((current?.revision ?? null) !== expectedRevision) throw new SaveConflict()
-          saved = { schemaVersion: 4, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
+          saved = { schemaVersion: 5, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
           store.put(saved, slot)
         } catch (error) {
           issue = error

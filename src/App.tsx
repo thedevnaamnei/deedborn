@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { Battle, type RewardState } from './Battle'
+import { Battle } from './Battle'
+import { Apothecary } from './Apothecary'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, loadGameArt } from './art'
-import { claimEncounter, locations, type Character, type Checkpoint, type Encounter, type InventoryItem, type LootItem } from './game'
+import { ashfordApothecary, carryVitals, claimEncounter, locations, type BattleState, type Character, type Checkpoint, type Encounter, type InventoryItem, type LootItem } from './game'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
-type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | Checkpoint
+type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'apothecary' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
 
 function minimumLoadTime() {
@@ -27,7 +28,6 @@ export function App() {
   const [hunt, setHunt] = useState<{ character: Character; encounter: Encounter } | null>(null)
   const [inventoryItem, setInventoryItem] = useState<InventoryItem>()
   const [treeBack, setTreeBack] = useState<Screen>('town')
-  const [reward, setReward] = useState<RewardState>('idle')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
@@ -93,7 +93,8 @@ export function App() {
     setSaving(true)
     setError('')
     try {
-      setSave(await writeSave(character, save.revision))
+      const updated = character.vitals === save.character.vitals ? carryVitals(save.character, character) : character
+      setSave(await writeSave(updated, save.revision))
       setNotice(message)
       if (destination) setScreen(destination)
     } catch (error) {
@@ -105,20 +106,14 @@ export function App() {
     }
   }
 
-  async function saveReward(loot: readonly LootItem[]) {
-    if (operation.current || !hunt || !save || reward === 'saved') return
+  async function saveBattle(state: BattleState, loot: readonly LootItem[]) {
+    if (operation.current || !hunt || !save) throw new Error('Progress is already being saved. Try again.')
     operation.current = true
-    setReward('saving')
-    setError('')
     try {
-      const character = claimEncounter(hunt.character, hunt.encounter, loot)
+      const current: Character = { ...save.character, vitals: { health: Math.max(1, state.health), mana: state.mana, at: Date.now() }, potions: state.potions, checkpoint: state.outcome === 'defeat' ? 'town' : 'field' }
+      const character = state.outcome === 'victory' ? claimEncounter(current, hunt.encounter, loot) : current
       setSave(await writeSave(character, save.revision))
-      setNotice(character.level > hunt.character.level ? `Level ${character.level} reached · +1 skill point · Saved` : 'Encounter reward collected · Saved')
-      setReward('saved')
-    } catch (error) {
-      setError(errorText(error))
-      setConflict(error instanceof SaveConflict)
-      setReward('error')
+      setNotice(character.level > current.level ? `Level ${character.level} reached · +1 skill point · Saved` : state.outcome === 'victory' ? 'Encounter reward collected · Saved' : '')
     } finally {
       operation.current = false
     }
@@ -173,21 +168,23 @@ export function App() {
 
   if (screen === 'creator') return <Creator onBack={() => setScreen('menu')} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
-  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} encounter={hunt.encounter} reward={reward} error={error} conflict={conflict} onVictory={saveReward}
-    onLeave={() => { setScreen('field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />
+  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} encounter={hunt.encounter} onSave={saveBattle}
+    onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />
 
   if (!save) return null
   const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
 
   if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('town') : setScreen('town')} />
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onField={() => travel('field')} />
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onField={() => travel('field')} onApothecary={() => setScreen('apothecary')} />
+
+  if (screen === 'apothecary') return <Apothecary character={save.character} vendor={ashfordApothecary} busy={saving} notice={notice} error={error} conflict={conflict}
+    onBuy={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory({ kind: 'potion', id: 'smallHealth' })} onReload={enterMenu} />
 
   if (screen === 'field') return <FieldMap {...mapStatus} onTown={() => travel('town')} onEncounter={encounter => {
     if (save.character.cleared.includes(encounter.id)) return
     setHunt({ character: save.character, encounter })
     setError('')
-    setReward('idle')
     setScreen('hunt')
   }} />
 

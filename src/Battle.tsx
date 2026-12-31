@@ -1,24 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { clearing, goblin, troll } from './art'
-import { actions, actionDetails, actionName, availableActions, canUseAction, encounterEnemy, encounterExperience, enemyIntent, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, weaponSpell, LEVEL_CAP, type Action, type BattleEntry, type Character, type Encounter, type InventoryItem, type LootItem } from './game'
-import { Icon, Progress } from './ui'
+import { actionDetails, actionIcon, actionName, availableActions, canUseAction, encounterCoins, encounterEnemy, encounterExperience, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type Encounter, type InventoryItem, type LootItem } from './game'
+import { SaveConflict } from './saves'
+import { Coins, Icon, Progress } from './ui'
 
-export type RewardState = 'idle' | 'saving' | 'saved' | 'error'
+interface PendingTurn { state: BattleState; loot: readonly LootItem[]; leave?: boolean }
 
 interface BattleProps {
   character: Character
   encounter: Encounter
-  reward: RewardState
-  error: string
-  conflict: boolean
-  onVictory: (loot: readonly LootItem[]) => void
+  onSave: (state: BattleState, loot: readonly LootItem[]) => Promise<void>
   onLeave: () => void
   onInventory: (item: InventoryItem) => void
   onReload: () => void
 }
 
-export function Battle({ character, encounter, reward, error, conflict, onVictory, onLeave, onInventory, onReload }: BattleProps) {
+export function Battle({ character, encounter, onSave, onLeave, onInventory, onReload }: BattleProps) {
   const [enemy] = useState(() => encounterEnemy(encounter))
   const [loot, setLoot] = useState<LootItem[]>([])
   const [battle, setBattle] = useState(() => startBattle(character, enemy))
@@ -28,6 +26,8 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
   const [stage, setStage] = useState<'player' | 'troll' | null>(null)
   const [played, setPlayed] = useState<Action>('strike')
   const [journal, setJournal] = useState(false)
+  const [pending, setPending] = useState<PendingTurn | null>(null)
+  const [saveError, setSaveError] = useState<Error | null>(null)
   const timers = useRef<number[]>([])
   const busy = useRef(false)
   const lastTap = useRef<{ action: Action; time: number } | null>(null)
@@ -39,7 +39,8 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
   const detail = inspected && choices.includes(inspected) ? inspected : selected
   const intent = enemyIntent(enemy, battle.turn)
   const rewardXP = character.level === LEVEL_CAP ? 0 : encounterExperience(encounter)
-  const showsMana = Boolean(weaponSpell(character.equipped)) || character.learned.some(skill => skill === 'mend' || skill === 'kindle')
+  const rewardSaved = battle.outcome === 'victory' && !pending
+  const maximum = stats(character)
   const lastEntry = battle.log.at(-1)!
 
   useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
@@ -81,7 +82,7 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
   }
 
   function act(action: Action) {
-    if (busy.current || !canUseAction(character, battle, action)) return
+    if (busy.current || pending || !canUseAction(character, battle, action)) return
     const next = playTurn(character, enemy, battle, action)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const playerDuration = reduced ? 0 : 260
@@ -98,28 +99,47 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
     }, playerDuration)]
 
     function finishTurn() {
-      busy.current = false
       setStage(null)
       setBattle(next)
-      if (next.outcome === 'victory') {
-        const rolled = rollEncounterLoot(encounter)
-        setLoot(rolled)
-        onVictory(rolled)
-      }
+      const rolled = next.outcome === 'victory' ? rollEncounterLoot(encounter) : []
+      setLoot(rolled)
+      void commitTurn({ state: next, loot: rolled })
     }
   }
+
+  async function commitTurn(turn: PendingTurn) {
+    busy.current = true
+    setPending(turn)
+    setSaveError(null)
+    try {
+      await onSave(turn.state, turn.loot)
+      setPending(null)
+      if (turn.leave) onLeave()
+    } catch (error) {
+      setSaveError(error instanceof Error ? error : new Error('Progress could not be saved. Try again.'))
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const saveControls = saveError instanceof SaveConflict ? <button className="button primary" onClick={onReload}>Return to Menu</button>
+    : saveError && pending ? <button className="button primary" onClick={() => commitTurn(pending)}>Retry Save</button> : null
 
   return <main className="battle-page">
     <h1 className="visually-hidden">{encounter.place}</h1>
     <section className="battleboard" ref={board} aria-label={`${enemy.name} encounter`}>
       <div className="battlefield" style={{ '--stage-art': `url(${clearing})` } as CSSProperties}>
         <div className="battle-hud">
-          <div className="health-card"><strong>{character.name}</strong><Progress label="Player health" value={battle.health} max={stats(character).health} /></div>
+          <div className="health-card"><strong>{character.name}</strong><Progress label="Player health" value={battle.health} max={maximum.health} /></div>
           <div className="turn-label">{battle.outcome === 'victory' ? 'Victory' : battle.outcome === 'defeat' ? 'Defeat' : stage === 'troll' ? 'Enemy turn' : stage ? 'Your move' : 'Your turn'}</div>
           <div className="health-card enemy-health"><strong>{enemy.name} · Lv. {enemy.level}</strong><Progress label={`${enemy.name} health`} value={battle.enemyHealth} max={enemy.health} /></div>
         </div>
-        {showsMana && <div className="mana-slip"><span>Mana</span><Progress label="Player mana" value={battle.mana} max={stats(character).mana} className="mana-meter" /></div>}
-        <div className={`fighter hero-fighter${stage === 'player' ? ` move-${played}` : ''}${battle.outcome === 'defeat' ? ' down' : ''}`}>
+        <div className="mana-slip"><span>Mana</span><Progress label="Player mana" value={battle.mana} max={maximum.mana} className="mana-meter" /></div>
+        {(battle.buffs.armor || battle.buffs.power) && <div className="battle-buffs" aria-label="Active buffs">
+          {battle.buffs.armor && <span>+{battle.buffs.armor.amount} Armor · {battle.buffs.armor.turns} left</span>}
+          {battle.buffs.power && <span>+{battle.buffs.power.amount} Attack · {battle.buffs.power.turns} left</span>}
+        </div>}
+        <div className={`fighter hero-fighter${stage === 'player' ? ` move-${isPotion(played) ? 'potion' : played}` : ''}${battle.outcome === 'defeat' ? ' down' : ''}`}>
           <div className="ground-shadow" /><AvatarArt avatar={character.avatar} weapon={character.equipped} className="hero-sprite" />
         </div>
         <div className={`fighter troll-fighter${enemy.id === 'goblin' ? ' goblin-fighter' : ''}${stage === 'troll' ? ' move-troll' : ''}${battle.outcome === 'victory' ? ' down' : ''}`}>
@@ -133,28 +153,27 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
 
       {battle.outcome ? <div className="battle-result paper">
         <div>
-          <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to the trail'}</h2>
-          <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${enemy.scrap} Iron Scrap${reward === 'saved' ? ' · Saved' : ''}` : 'Return to Ashford to change equipment or try another encounter.'}</p>
-          {reward === 'saved' && loot.length > 0 && <ul className="loot-list" aria-label="Gear drops">{loot.map(item => {
+          <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to town'}</h2>
+          <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${enemy.scrap} Iron Scrap${rewardSaved ? ' · Saved' : ''}` : 'You retreat to Ashford with 1 health. Rest in town to recover.'}</p>
+          {battle.outcome === 'victory' && <p className="battle-coins"><Coins amount={encounterCoins(encounter)} gain /></p>}
+          {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Gear drops">{loot.map(item => {
             const details = lootDetails(item)
             const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : character.ownedArmor.includes(item.id)
             return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{owned && <small>Already owned</small>}</button></li>
           })}</ul>}
-          {error && <p className="battle-error" role="alert">{error}</p>}
+          {saveError && <p className="battle-error" role="alert">{saveError.message}</p>}
         </div>
-        {conflict ? <button className="button primary" onClick={onReload}>Return to Menu</button>
-          : reward === 'error' ? <button className="button primary" onClick={() => onVictory(loot)}>Retry Save</button>
-          : <div className="battle-result-actions">
-            {reward === 'saved' && <button className="button" onClick={() => onInventory(loot.at(-1) ?? { kind: 'material', id: 'scrap' })}>Open Inventory</button>}
-            <button className="button primary" disabled={battle.outcome === 'victory' && reward !== 'saved'} onClick={onLeave}>{reward === 'saving' ? 'Saving reward…' : 'Return to the Road'}</button>
+        {saveControls ?? <div className="battle-result-actions">
+            {rewardSaved && <button className="button" onClick={() => onInventory(loot.at(-1) ?? { kind: 'material', id: 'scrap' })}>Open Inventory</button>}
+            <button className="button primary" disabled={!!pending} onClick={onLeave}>{pending ? 'Saving progress…' : battle.outcome === 'defeat' ? 'Return to Ashford' : 'Return to the Road'}</button>
           </div>}
       </div> : <div className="battle-controls paper">
         <div className="skill-picker">
           <div className="battle-search"><label><span className="visually-hidden">Search skills</span><input className="text-input" value={search} placeholder="Search skills" onChange={event => setSearch(event.target.value)} /></label><small>{choices.length} {choices.length === 1 ? 'skill' : 'skills'}</small></div>
           <div className="skill-strip" ref={skillStrip} aria-label="Available skills">
-            {choices.map(id => <button key={id} data-skill={id} className={`skill-card${canUseAction(character, battle, id) ? '' : ' spent'}`} aria-pressed={selected === id} disabled={!!stage}
+            {choices.map(id => <button key={id} data-skill={id} className={`skill-card${canUseAction(character, battle, id) ? '' : ' spent'}`} aria-pressed={selected === id} disabled={!!stage || !!pending}
               onClick={event => chooseMove(id, event)} onMouseEnter={() => setInspected(id)} onMouseLeave={() => setInspected(null)} onFocus={() => setInspected(id)} onBlur={() => setInspected(null)}>
-              <Icon kind={actions[id].icon} /><strong>{actionName(character, id)}</strong>
+              <Icon kind={actionIcon(id)} /><strong>{actionName(character, id)}</strong>{isPotion(id) && <small className="skill-stock">{battle.potions[id]}</small>}
             </button>)}
             {!choices.length && <p className="no-skills">No skills match.</p>}
           </div>
@@ -167,8 +186,8 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
     </section>
     <footer className="battle-footer">
       <button className="button quiet battle-log-tab" onClick={() => setJournal(true)}>Battle Log</button>
-      <p className={`battle-recap recap-${lastEntry.actor}`} role="status">{lastEntry.text}</p>
-      {!battle.outcome && <button className="button quiet" disabled={!!stage} onClick={onLeave}>‹ Leave Hunt</button>}
+      <p className={`battle-recap recap-${lastEntry.actor}`} role={saveError && !battle.outcome ? 'alert' : 'status'}>{!battle.outcome && saveError ? saveError.message : lastEntry.text}</p>
+      {!battle.outcome && (saveControls ?? <button className="button quiet" disabled={!!stage || !!pending} onClick={() => { if (!busy.current) void commitTurn({ state: battle, loot: [], leave: true }) }}>‹ Leave Hunt</button>)}
     </footer>
     {journal && <BattleJournal entries={battle.log} enemy={enemy.name} place={encounter.place} onClose={() => setJournal(false)} />}
   </main>

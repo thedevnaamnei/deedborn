@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { fieldMap, goblin, guildHall, guildmaster, townMap, troll } from './art'
 import { enemies, encounterExperience, northRoad, recommendedFieldLevels, TOWN_NAME, type Character, type Encounter } from './game'
+import { RecoveryMeters, useRecoveredVitals } from './ui'
 
 interface StatusProps {
   busy: boolean
@@ -45,13 +46,14 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
   </main>
 }
 
-export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onField, onSaveAndExit }: MapStatusProps & { onGuild: () => void; onField: () => void }) {
+export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onField, onSaveAndExit, onApothecary }: MapStatusProps & { onGuild: () => void; onField: () => void; onApothecary: () => void }) {
   const locked = busy || conflict
   return <main className="map-page town-map" style={{ backgroundImage: `url(${townMap})` }}>
     <MapHeader name={TOWN_NAME} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
     <div className="map-locations" aria-label="Town locations">
       <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>
       <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and forge</span></button>
+      <button className="map-marker marker-apothecary" disabled={locked} onClick={onApothecary}><strong>Apothecary</strong><span>Potions</span></button>
       <button className="map-marker marker-gate" disabled={locked} onClick={onField}><strong>North Gate</strong><span>Travel to the North Road ›</span></button>
     </div>
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
@@ -83,8 +85,9 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
 }
 
 function MapHeader({ name, description, character, disabled, onSaveAndExit, onInventory, onTree }: { name: string; description: string; character: Character; disabled: boolean; onSaveAndExit: () => void; onInventory: () => void; onTree: () => void }) {
+  const vitals = useRecoveredVitals(character)
   return <header className="map-header">
-    <div className="map-title"><h1>{name}</h1><p>{description}</p></div>
+    <div className="map-heading"><div className="map-title"><h1>{name}</h1><p>{description}</p></div><RecoveryMeters character={character} vitals={vitals} /></div>
     <div className="map-actions"><span>{character.name} · Lv. {character.level}</span><button className="button quiet" disabled={disabled} onClick={onInventory}>Inventory</button><button className="button quiet" disabled={disabled} onClick={onTree}>Skill Tree</button><button className="button quiet" disabled={disabled} onClick={onSaveAndExit}>Save and Exit</button></div>
   </header>
 }

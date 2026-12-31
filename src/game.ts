@@ -64,12 +64,41 @@ export type Armor = keyof typeof armors
 export const armorIds = Object.keys(armors) as Armor[]
 export const startingArmor: Armor[] = ['jerkin', 'coat']
 export type LootItem = { kind: 'weapon'; id: Weapon } | { kind: 'armor'; id: Armor }
-export type InventoryItem = LootItem | { kind: 'material'; id: 'scrap' }
+
+type PotionEffect = { kind: 'health' | 'mana'; amount: number } | { kind: 'armor' | 'power'; amount: number; turns: number }
+interface PotionDefinition {
+  name: string
+  price: number
+  icon: 'healthPotion' | 'manaPotion' | 'armorPotion' | 'powerPotion'
+  effect: PotionEffect
+}
+
+export const potions = {
+  smallHealth: { name: 'Minor Health Potion', price: 2, icon: 'healthPotion', effect: { kind: 'health', amount: 8 } },
+  largeHealth: { name: 'Greater Health Potion', price: 5, icon: 'healthPotion', effect: { kind: 'health', amount: 18 } },
+  smallMana: { name: 'Minor Mana Potion', price: 2, icon: 'manaPotion', effect: { kind: 'mana', amount: 4 } },
+  largeMana: { name: 'Greater Mana Potion', price: 5, icon: 'manaPotion', effect: { kind: 'mana', amount: 9 } },
+  ironhideTonic: { name: 'Ironhide Draught', price: 4, icon: 'armorPotion', effect: { kind: 'armor', amount: 3, turns: 3 } },
+  battleTonic: { name: 'Battle Draught', price: 4, icon: 'powerPotion', effect: { kind: 'power', amount: 3, turns: 3 } },
+} as const satisfies Record<string, PotionDefinition>
+
+export type Potion = keyof typeof potions
+export const potionIds = Object.keys(potions) as Potion[]
+export const startingPotions: Record<Potion, number> = { smallHealth: 1, largeHealth: 0, smallMana: 1, largeMana: 0, ironhideTonic: 0, battleTonic: 0 }
+export const STARTING_COINS = 4
+
+export interface PotionVendor { name: string; greeting: string; stock: readonly Potion[] }
+export const ashfordApothecary: PotionVendor = {
+  name: 'Apothecary Tansy', greeting: '“Mend up before the next fight. The little bottles are enough to start.”', stock: potionIds,
+}
+
+export type InventoryItem = LootItem | { kind: 'material'; id: 'scrap' } | { kind: 'potion'; id: Potion }
 
 export function lootDetails(item: LootItem) {
   return item.kind === 'weapon' ? weapons[item.id] : { ...armors[item.id], icon: 'shield' as const }
 }
-export type Action = 'strike' | 'brace' | 'bash' | 'cast' | 'mend' | 'kindle' | 'trip'
+export type SkillAction = 'strike' | 'brace' | 'bash' | 'cast' | 'mend' | 'kindle' | 'trip'
+export type Action = SkillAction | Potion
 
 export const actions = {
   strike: { name: 'Strike', icon: 'sword' },
@@ -130,13 +159,17 @@ export interface Character {
   armor: Armor
   upgrades: Record<Weapon, 0 | 1>
   scrap: number
+  coins: number
+  potions: Record<Potion, number>
+  vitals: Vitals
   victories: number
   cleared: EncounterId[]
   checkpoint: Checkpoint
 }
 
 export function createCharacter(name: string, avatar: Avatar): Character {
-  return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, scrap: 0, victories: 0, cleared: [], checkpoint: 'guild' }
+  return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, scrap: 0, victories: 0, cleared: [], checkpoint: 'guild',
+    coins: STARTING_COINS, potions: { ...startingPotions }, vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
 
 export function stats(character: Character, weapon: Weapon = character.equipped) {
@@ -153,13 +186,66 @@ export function stats(character: Character, weapon: Weapon = character.equipped)
   return result
 }
 
+export interface Vitals { health: number; mana: number; at: number }
+export const recoveryRates = { field: { health: 20, mana: 16 }, settlement: { health: 5, mana: 4 } } as const
+
+export function recoveryRate(checkpoint: Checkpoint) {
+  return checkpoint === 'field' ? recoveryRates.field : recoveryRates.settlement
+}
+
+export function recoverVitals(character: Character, now = Date.now()): Vitals {
+  const maximum = stats(character)
+  const rate = recoveryRate(character.checkpoint)
+  const at = Math.max(character.vitals.at, now)
+  const seconds = (at - character.vitals.at) / 1000
+  return { health: Math.min(maximum.health, character.vitals.health + seconds / rate.health), mana: Math.min(maximum.mana, character.vitals.mana + seconds / rate.mana), at }
+}
+
+export function carryVitals(previous: Character, next: Character, now = Date.now()): Character {
+  const recovered = recoverVitals(previous, now)
+  const maximum = stats(next)
+  return { ...next, vitals: { ...recovered, health: Math.min(maximum.health, recovered.health), mana: Math.min(maximum.mana, recovered.mana) } }
+}
+
+export function potionDescription(id: Potion) {
+  const effect: PotionEffect = potions[id].effect
+  if (!('turns' in effect)) return `Restore ${effect.amount} ${effect.kind === 'health' ? 'health' : 'mana'}.`
+  return effect.kind === 'armor'
+    ? `Gain ${effect.amount} armor for ${effect.turns} enemy turns, including this one.`
+    : `Gain ${effect.amount} attack power for your next ${effect.turns} turns.`
+}
+
+export function buyPotion(character: Character, vendor: PotionVendor, id: Potion): Character {
+  const { price } = potions[id]
+  if (!vendor.stock.includes(id) || character.coins < price) return character
+  return { ...character, coins: character.coins - price, potions: { ...character.potions, [id]: character.potions[id] + 1 } }
+}
+
+export function drinkPotion(character: Character, id: Potion, now = Date.now()): Character {
+  const effect: PotionEffect = potions[id].effect
+  if (character.potions[id] === 0 || 'turns' in effect) return character
+  const vitals = recoverVitals(character, now)
+  const maximum = stats(character)[effect.kind]
+  if (vitals[effect.kind] >= maximum) return character
+  return { ...character, potions: { ...character.potions, [id]: character.potions[id] - 1 }, vitals: { ...vitals, [effect.kind]: Math.min(maximum, vitals[effect.kind] + effect.amount) } }
+}
+
 export function weaponSpell(weapon: Weapon) {
   const profile: WeaponDefinition = weapons[weapon]
   return profile.spell
 }
 
 export function actionName(character: Character, action: Action) {
+  if (isPotion(action)) return potions[action].name
   return action === 'cast' ? weaponSpell(character.equipped)?.name ?? actions.cast.name : actions[action].name
+}
+
+export function isPotion(action: Action): action is Potion {
+  return Object.prototype.hasOwnProperty.call(potions, action)
+}
+
+export function actionIcon(action: Action) {
+  return isPotion(action) ? potions[action].icon : actions[action].icon
 }
 
 export function xpForLevel(level: number) {
@@ -200,7 +286,7 @@ export function claimEncounter(character: Character, encounter: Encounter, loot?
     if (item.kind === 'weapon') ownedWeapons.add(item.id)
     else ownedArmor.add(item.id)
   }
-  return { ...character, level, xp: level === LEVEL_CAP ? 0 : xp, scrap: character.scrap + enemy.scrap, victories: character.victories + 1, checkpoint: 'field', cleared: [...character.cleared, encounter.id], ownedWeapons: [...ownedWeapons], ownedArmor: [...ownedArmor] }
+  return { ...character, level, xp: level === LEVEL_CAP ? 0 : xp, scrap: character.scrap + enemy.scrap, coins: character.coins + encounterCoins(encounter), victories: character.victories + 1, checkpoint: 'field', cleared: [...character.cleared, encounter.id], ownedWeapons: [...ownedWeapons], ownedArmor: [...ownedArmor] }
 }
 
 type EnemyMove = { name: string; damage: number; heavy?: boolean }
@@ -230,8 +316,8 @@ export const enemies = {
   },
 } as const satisfies Record<EnemyId, Enemy>
 
-interface EncounterPlacement { id: string; enemy: EnemyId; place: string; x: number; y: number; level: number }
-interface BossReward { xp: number; guaranteed: LootItem; bonus: readonly { chance: number; item: LootItem }[] }
+interface EncounterPlacement { id: string; enemy: EnemyId; place: string; x: number; y: number; level: number; coins?: number }
+interface BossReward { xp: number; coins: number; guaranteed: LootItem; bonus: readonly { chance: number; item: LootItem }[] }
 type EncounterDefinition = EncounterPlacement & { bossReward?: BossReward }
 
 export const northRoad = {
@@ -252,7 +338,7 @@ export const northRoad = {
     { id: 'bramble-rise', enemy: 'goblin', place: 'Bramble Rise', x: 75, y: 55, level: 3 },
     { id: 'arch-scout', enemy: 'goblin', place: 'Arch Lookout', x: 68, y: 35, level: 3 },
     { id: 'ruined-arch', enemy: 'troll', place: 'The Ruined Arch', x: 81, y: 39, level: 5, bossReward: {
-      xp: 5, guaranteed: { kind: 'weapon', id: 'club' }, bonus: [
+      xp: 5, coins: 6, guaranteed: { kind: 'weapon', id: 'club' }, bonus: [
         { chance: .10, item: { kind: 'weapon', id: 'maul' } },
         { chance: .30, item: { kind: 'armor', id: 'ironbark' } },
       ],
@@ -277,6 +363,10 @@ export function encounterEnemy(encounter: EncounterDefinition): Enemy {
 
 export function encounterExperience(encounter: EncounterDefinition) {
   return encounter.bossReward?.xp ?? enemyExperience(encounter.level)
+}
+
+export function encounterCoins(encounter: EncounterDefinition) {
+  return encounter.bossReward?.coins ?? encounter.coins ?? Math.min(3, encounter.level)
 }
 
 export function rollEncounterLoot(encounter: EncounterDefinition, random = Math.random): LootItem[] {
@@ -305,6 +395,8 @@ export interface BattleState {
   turn: number
   health: number
   mana: number
+  potions: Record<Potion, number>
+  buffs: Partial<Record<'armor' | 'power', { amount: number; turns: number }>>
   enemyHealth: number
   opened: boolean
   guardUsed: boolean
@@ -316,20 +408,27 @@ export interface BattleState {
   log: BattleEntry[]
 }
 
-export function startBattle(character: Character, enemy: Enemy): BattleState {
-  const { health, mana } = stats(character)
-  return { turn: 1, health, mana, enemyHealth: enemy.health, opened: false, guardUsed: false, blockedLast: false, bashReady: 1, burn: 0, lastAction: null, outcome: null, log: [{ turn: 0, actor: 'scene', text: enemy.opening }] }
+export function startBattle(character: Character, enemy: Enemy, now = Date.now()): BattleState {
+  const { health, mana } = recoverVitals(character, now)
+  return { turn: 1, health: Math.floor(health), mana: Math.floor(mana), potions: { ...character.potions }, buffs: {}, enemyHealth: enemy.health, opened: false, guardUsed: false, blockedLast: false, bashReady: 1, burn: 0, lastAction: null, outcome: null, log: [{ turn: 0, actor: 'scene', text: enemy.opening }] }
 }
 
 const learnedActions = ['brace', 'bash', 'mend', 'kindle', 'trip'] as const
 
 export function availableActions(character: Character): Action[] {
   const weaponActions: Action[] = weaponSpell(character.equipped) ? ['strike', 'cast'] : ['strike']
-  return [...weaponActions, ...learnedActions.filter(skill => character.learned.includes(skill))]
+  return [...weaponActions, ...learnedActions.filter(skill => character.learned.includes(skill)), ...potionIds.filter(id => character.potions[id] > 0)]
 }
 
 export function actionDetails(character: Character, battle: BattleState, action: Action) {
-  const { power } = stats(character)
+  const maximum = stats(character)
+  const power = maximum.power + (battle.buffs.power?.amount ?? 0)
+  if (isPotion(action)) {
+    const effect: PotionEffect = potions[action].effect
+    const held = battle.potions[action]
+    const full = !('turns' in effect) && battle[effect.kind] >= maximum[effect.kind]
+    return `${potionDescription(action)} ${held === 0 ? 'None left.' : full ? `Your ${effect.kind} is full.` : `${held} left. Uses your turn.`}`
+  }
   if (action === 'strike') return `Deal ${power} damage.`
   if (action === 'cast') {
     const spell = weaponSpell(character.equipped)
@@ -346,6 +445,10 @@ export function actionDetails(character: Character, battle: BattleState, action:
 
 export function canUseAction(character: Character, battle: BattleState, action: Action) {
   if (battle.outcome || !availableActions(character).includes(action)) return false
+  if (isPotion(action)) {
+    const effect: PotionEffect = potions[action].effect
+    return battle.potions[action] > 0 && ('turns' in effect || battle[effect.kind] < stats(character)[effect.kind])
+  }
   if (action === 'strike' || action === 'trip') return true
   if (action === 'cast') return battle.mana >= (weaponSpell(character.equipped)?.cost ?? Infinity)
   if (action === 'mend' || action === 'kindle') return battle.mana >= 3
@@ -354,11 +457,23 @@ export function canUseAction(character: Character, battle: BattleState, action: 
 
 export function playTurn(character: Character, enemy: Enemy, battle: BattleState, action: Action, random = Math.random): BattleState {
   if (!canUseAction(character, battle, action)) return battle
-  const { power, armor, critChance, critDamage, health } = stats(character)
-  const next: BattleState = { ...battle, lastAction: action, log: [...battle.log] }
+  const { power, armor, critChance, critDamage, health, mana } = stats(character)
+  const next: BattleState = { ...battle, lastAction: action, log: [...battle.log], buffs: { ...battle.buffs } }
   const learned = (id: Skill) => character.learned.includes(id)
   const note = (actor: BattleEntry['actor'], text: string) => next.log.push({ turn: battle.turn, actor, text })
-  if (action === 'brace') {
+  const potionEffect: PotionEffect | undefined = isPotion(action) ? potions[action].effect : undefined
+  if (isPotion(action) && potionEffect) {
+    next.potions = { ...battle.potions, [action]: battle.potions[action] - 1 }
+    if ('turns' in potionEffect) {
+      next.buffs[potionEffect.kind] = { amount: potionEffect.amount, turns: potionEffect.turns }
+      note('player', `You drink ${potions[action].name} and gain ${potionEffect.amount} ${potionEffect.kind === 'power' ? 'attack power' : 'armor'}.`)
+    } else {
+      const maximum = potionEffect.kind === 'health' ? health : mana
+      const restored = Math.min(potionEffect.amount, maximum - battle[potionEffect.kind])
+      next[potionEffect.kind] += restored
+      note('player', `${potions[action].name} restores ${restored} ${potionEffect.kind}.`)
+    }
+  } else if (action === 'brace') {
     note('player', 'You raise your shield and brace.')
   } else if (action === 'mend') {
     const restored = Math.min(health - battle.health, 10 + (learned('fieldcraft') ? 4 : 0))
@@ -376,7 +491,8 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     const momentum = action === 'strike' && battle.lastAction === 'strike' && learned('momentum') ? 2 : 0
     const bashBonus = action === 'bash' ? 2 + (battle.blockedLast && learned('counter') ? 4 : 0) : 0
     const critical = critChance > 0 && random() * 100 < critChance
-    const damage = Math.round(((action === 'trip' ? Math.ceil(power / 2) : power) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1))
+    const attackPower = power + (battle.buffs.power?.amount ?? 0)
+    const damage = Math.round(((action === 'trip' ? Math.ceil(attackPower / 2) : attackPower) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1))
     next.enemyHealth = Math.max(0, battle.enemyHealth - damage)
     if (spell) next.mana -= spell.cost
     else next.opened = true
@@ -401,12 +517,18 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     } else {
       const guarded = intent.heavy === true && !battle.guardUsed && learned('guard')
       const stagger = action === 'trip' ? 4 + (learned('footwork') ? 2 : 0) : action === 'bash' && battle.blockedLast ? 4 : 0
-      const damage = Math.max(1, intent.damage - armor - (guarded ? 3 : 0) - stagger)
+      const damage = Math.max(1, intent.damage - armor - (next.buffs.armor?.amount ?? 0) - (guarded ? 3 : 0) - stagger)
       next.health = Math.max(0, next.health - damage)
       next.guardUsed ||= guarded
       note('enemy', `${intent.name} hits you for ${damage} damage${guarded ? ' after Guard Training' : stagger ? ' after staggering the enemy' : ''}.`)
       if (next.health === 0) next.outcome = 'defeat'
     }
+  }
+  for (const kind of ['armor', 'power'] as const) {
+    const buff = next.buffs[kind]
+    if (!buff || (kind === 'power' && potionEffect?.kind === 'power')) continue
+    if (buff.turns > 1) next.buffs[kind] = { ...buff, turns: buff.turns - 1 }
+    else delete next.buffs[kind]
   }
   next.turn++
   next.log = next.log.slice(-80)
