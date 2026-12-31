@@ -13,6 +13,7 @@ import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
 type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
+type LandscapeOrientation = ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> }
 
 function minimumLoadTime() {
   return new Promise(resolve => window.setTimeout(resolve, 320))
@@ -35,6 +36,7 @@ export function App() {
   const [saving, setSaving] = useState(false)
   const [confirmNew, setConfirmNew] = useState(false)
   const operation = useRef(false)
+  const wantsFullscreen = useRef(false)
 
   useEffect(() => {
     const heading = document.querySelector<HTMLElement>('main h1')
@@ -43,8 +45,38 @@ export function App() {
     window.scrollTo(0, 0)
   }, [screen])
 
+  function leavePlayDisplay() {
+    wantsFullscreen.current = false
+    if (document.fullscreenElement === document.documentElement) {
+      void document.exitFullscreen().catch(() => undefined)
+    }
+  }
+
+  function requestPlayDisplay() {
+    wantsFullscreen.current = true
+    const root = document.documentElement
+    if (!document.fullscreenEnabled || !root.requestFullscreen) return
+    const entry = document.fullscreenElement === root ? Promise.resolve() : root.requestFullscreen()
+    void entry.then(() => {
+      if (!wantsFullscreen.current) {
+        leavePlayDisplay()
+        return
+      }
+      if (document.fullscreenElement === root && window.matchMedia('(pointer: coarse)').matches) {
+        const orientation = window.screen.orientation as LandscapeOrientation | undefined
+        return orientation?.lock?.('landscape')
+      }
+    }).catch(() => undefined)
+  }
+
+  function showMainMenu() {
+    leavePlayDisplay()
+    setScreen('menu')
+  }
+
   async function enterMenu() {
     if (operation.current) return
+    leavePlayDisplay()
     operation.current = true
     setError('')
     setConflict(false)
@@ -99,7 +131,8 @@ export function App() {
       if (updated.mapId !== save.character.mapId) await loadImage(mapArt[updated.mapId]).catch(() => undefined)
       setSave(await writeSave(updated, save.revision))
       setNotice(message)
-      if (destination) setScreen(destination)
+      if (destination === 'menu') showMainMenu()
+      else if (destination) setScreen(destination)
     } catch (error) {
       setError(errorText(error))
       setConflict(error instanceof SaveConflict)
@@ -160,16 +193,23 @@ export function App() {
     <section className="menu-sheet paper">
       <h1>Deedborn</h1>
       <div className="menu-actions">
-        <button className="button primary" onClick={() => save ? setConfirmNew(true) : setScreen('creator')}>New Game <span aria-hidden="true">›</span></button>
-        <button className="button" disabled={!save} onClick={() => launchGame({ kind: 'load' })}>Load Game <span aria-hidden="true">›</span></button>
+        <button className="button primary" onClick={() => {
+          requestPlayDisplay()
+          if (save) setConfirmNew(true)
+          else setScreen('creator')
+        }}>New Game <span aria-hidden="true">›</span></button>
+        <button className="button" disabled={!save} onClick={() => {
+          requestPlayDisplay()
+          void launchGame({ kind: 'load' })
+        }}>Load Game <span aria-hidden="true">›</span></button>
         <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${save.character.checkpoint === 'guild' ? 'Ashford Guild Hall' : maps[save.character.mapId].name}` : 'No saved game'}</p>
         <button className="button menu-exit" onClick={() => setScreen('title')}>Exit</button>
       </div>
     </section>
-    {confirmNew && <ReplaceDialog onCancel={() => setConfirmNew(false)} onConfirm={() => { setConfirmNew(false); setScreen('creator') }} />}
+    {confirmNew && <ReplaceDialog onCancel={() => { setConfirmNew(false); leavePlayDisplay() }} onConfirm={() => { setConfirmNew(false); setScreen('creator') }} />}
   </main>
 
-  if (screen === 'creator') return <Creator onBack={() => setScreen('menu')} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
+  if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
   if (screen === 'hunt' && hunt) return <Battle character={hunt.character} encounter={hunt.encounter} onSave={saveBattle}
     onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />

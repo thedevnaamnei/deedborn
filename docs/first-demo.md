@@ -42,6 +42,8 @@ flowchart TD
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
 
+New Game and Load Game request fullscreen from the player's selection. On touch-first mobile devices the game then requests a landscape orientation lock. Play stays available when the browser declines either request. Save and Exit leaves fullscreen after saving succeeds. Returning from character creation or canceling the replacement dialog also restores the windowed menu.
+
 ## Maps, encounters, and leveling
 
 | Map | Recommended levels | Dungeon boss |

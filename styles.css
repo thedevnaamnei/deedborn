@@ -636,7 +636,7 @@ img { height: auto; }
 .map-marker span { display: block; font-size: .85rem; margin-top: .17rem; }
 .marker-guild { left: 19%; bottom: 39%; }
 .marker-outfitter { left: 52%; bottom: 35%; }
-.marker-apothecary { left: 62%; bottom: 23%; }
+.marker-store { left: 62%; bottom: 23%; }
 .marker-gate { left: 81%; bottom: 36%; }
 .marker-town { left: 13%; bottom: 26%; }
 .encounter-pin { position: absolute; z-index: 1; left: var(--pin-x); top: var(--pin-y); transform: translate(-50%, -50%); border: 0; background: none; color: #493020; pointer-events: auto; padding: .22rem; text-align: center; }
@@ -723,6 +723,10 @@ img { height: auto; }
   .satchel-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+@media (orientation: landscape) and (max-height: 29rem) {
+  .tree-screen { min-height: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
@@ -763,7 +767,7 @@ img { height: auto; }
 }
 @media (min-width: 43.01rem) {
   .town-greyhaven .marker-outfitter { left: 16%; bottom: 33%; }
-  .town-greyhaven .marker-apothecary { left: 30%; bottom: 50%; }
+  .town-greyhaven .marker-store { left: 30%; bottom: 50%; }
   .town-rimegate .marker-outfitter { left: 56%; bottom: 44%; }
-  .town-rimegate .marker-apothecary { left: 29%; bottom: 39%; }
+  .town-rimegate .marker-store { left: 29%; bottom: 39%; }
 }
