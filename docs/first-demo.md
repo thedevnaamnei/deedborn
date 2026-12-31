@@ -61,3 +61,15 @@ The follow-on equipment loop adds hunt-specific material and gear drops, weapon 
 2. Switch weapon sets and see their stats and available actions update. Complete the hunt, collect its reward, gain a level, and spend a skill point.
 3. Upgrade a weapon, save and exit, refresh the browser, and load the same avatar, allocated skill, weapon upgrade, equipment, and materials from the main menu.
 4. Verify that a refresh during a hunt restores the last camp checkpoint and that an occupied save persists if the player cancels New Game.
+
+## Battle art
+
+The demo uses [the ruined arch backdrop](../assets/ruined-arch.png) and [the moss troll standee](../assets/moss-troll.png), created with the built-in image generator using the approved battle mockup as a reference. The hero is drawn from interchangeable canvas layers.
+
+<details>
+<summary>Art prompts</summary>
+
+- **Ruined arch.** Game environment plate for Deedborn. Use the supplied battle mockup as visual reference for the painted paper layers and scenery. Render only a wide landscape of ruined medieval stone arches, muted blue-green rolling hills, deep-green trees, and an open sandy clearing. Match the original's boldly simplified paper layers, matte visible paper fibers, soft dense shadow between paper layers, restrained midtones. Put the arch on the far left, atmospheric mountains right, and keep the bottom 40% an empty even warm taupe ground for overlaying fighters later. Full-bleed 3:2 composition usable for both cropped widescreen and mobile. No characters, no props on foreground, no UI, no icons, no letters, no text, no borders. Polished high-quality hand-cut craft storybook game background.
+- **Moss troll.** A single isolated full-body pose of the moss troll with its wooden club from the supplied Deedborn battle mockup, facing left toward the player as a 2D game sprite. Clean genuinely transparent background alpha. Preserve the memorable heavy tan stone-like body and green moss hair, blunt nose, mossy brown club held raised in the arm on viewer left, simple disheveled brown clothing, bared cartoon teeth, dark umber outlines, thick irregular angular cream paper edge. Match the matte hand-painted paper cutout art, full body, head and both feet, fit the silhouette near the bounds of the canvas with a tiny transparent margin. No backdrop, no floor, no ground shadow, no other characters, no warning marks, no text or UI.
+
+</details>
