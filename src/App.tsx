@@ -3,11 +3,12 @@ import { AvatarArt } from './AvatarArt'
 import { Battle, type RewardState } from './Battle'
 import { Camp } from './Camp'
 import { Creator } from './Creator'
-import { clearing, loadBattleArt } from './art'
-import { CAMP_NAME, claimHunt, type Character } from './game'
+import { FieldMap, GuildScene, TownMap } from './World'
+import { clearing, loadGameArt } from './art'
+import { claimHunt, enemies, locations, type Character, type Checkpoint, type Enemy } from './game'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
-type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'camp' | 'hunt'
+type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'camp' | 'hunt' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
 
 function minimumLoadTime() {
@@ -22,7 +23,7 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('title')
   const [save, setSave] = useState<SaveRecord | null>(null)
   const [launch, setLaunch] = useState<GameLaunch | null>(null)
-  const [hunt, setHunt] = useState<Character | null>(null)
+  const [hunt, setHunt] = useState<{ character: Character; enemy: Enemy } | null>(null)
   const [reward, setReward] = useState<RewardState>('idle')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -63,16 +64,18 @@ export function App() {
     setLaunch(next)
     setScreen('loading')
     try {
+      let record: SaveRecord
       if (next.kind === 'new') {
-        await Promise.all([loadBattleArt(), minimumLoadTime()])
-        setSave(await writeSave(next.character, next.expectedRevision))
+        await Promise.all([loadGameArt(), minimumLoadTime()])
+        record = await writeSave(next.character, next.expectedRevision)
       } else {
-        const [record] = await Promise.all([readSave(), loadBattleArt(), minimumLoadTime()])
-        if (!record) throw new Error('There is no local game to load.')
-        setSave(record)
+        const [loaded] = await Promise.all([readSave(), loadGameArt(), minimumLoadTime()])
+        if (!loaded) throw new Error('There is no local game to load.')
+        record = loaded
       }
-      setNotice(next.kind === 'new' ? 'Character created · Saved' : 'Camp checkpoint loaded')
-      setScreen('camp')
+      setSave(record)
+      setNotice(next.kind === 'new' ? 'Character created · Saved' : 'Checkpoint loaded')
+      setScreen(record.character.checkpoint)
     } catch (error) {
       setError(errorText(error))
       setConflict(error instanceof SaveConflict)
@@ -81,7 +84,7 @@ export function App() {
     }
   }
 
-  async function persist(character: Character, message: string, exit = false) {
+  async function persist(character: Character, message: string, destination?: Screen) {
     if (operation.current || !save) return
     operation.current = true
     setSaving(true)
@@ -89,7 +92,7 @@ export function App() {
     try {
       setSave(await writeSave(character, save.revision))
       setNotice(message)
-      if (exit) setScreen('menu')
+      if (destination) setScreen(destination)
     } catch (error) {
       setError(errorText(error))
       setConflict(error instanceof SaveConflict)
@@ -105,9 +108,9 @@ export function App() {
     setReward('saving')
     setError('')
     try {
-      const character = claimHunt(hunt)
+      const character = claimHunt(hunt.character, hunt.enemy)
       setSave(await writeSave(character, save.revision))
-      setNotice(character.level > hunt.level ? `Level ${character.level} reached · +1 skill point · Saved` : 'Hunt reward collected · Saved')
+      setNotice(character.level > hunt.character.level ? `Level ${character.level} reached · +1 skill point · Saved` : 'Encounter reward collected · Saved')
       setReward('saved')
     } catch (error) {
       setError(errorText(error))
@@ -118,7 +121,12 @@ export function App() {
     }
   }
 
-  if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#19271f52, #121b15df), url(${clearing})` }}>
+  function travel(checkpoint: Checkpoint) {
+    if (!save) return
+    void persist({ ...save.character, checkpoint }, '', checkpoint)
+  }
+
+  if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
     <section className="title-sheet">
       <p className="eyebrow">The Road to Ashford</p>
       <h1>Deedborn</h1>
@@ -130,17 +138,17 @@ export function App() {
 
   if (screen === 'startup') return <Loading title="Opening Deedborn" status="Checking local saves…" error={error} onRetry={enterMenu} onBack={() => setScreen('title')} />
 
-  if (screen === 'loading' && launch) return <Loading title="The road ahead" status={`Preparing ${CAMP_NAME}…`} error={error}
+  if (screen === 'loading' && launch) return <Loading title="The road ahead" status={`Preparing ${locations[launch.kind === 'new' ? launch.character.checkpoint : save?.character.checkpoint ?? 'town']}…`} error={error}
     character={launch.kind === 'new' ? launch.character : save?.character} onRetry={conflict ? undefined : () => launchGame(launch)} onBack={enterMenu} />
 
-  if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#1b2b2180, #172018e8), url(${clearing})` }}>
+  if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#59443525, #4d35263b), url(${clearing})` }}>
     <section className="menu-sheet paper">
       <p className="eyebrow">The Road to Ashford</p>
       <h1>Deedborn</h1>
       <div className="menu-actions">
         <button className="button primary" onClick={() => save ? setConfirmNew(true) : setScreen('creator')}>New Game <span aria-hidden="true">›</span></button>
         <button className="button" disabled={!save} onClick={() => launchGame({ kind: 'load' })}>Load Game <span aria-hidden="true">›</span></button>
-        <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${CAMP_NAME}` : 'No saved game'}</p>
+        <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${locations[save.character.checkpoint]}` : 'No saved game'}</p>
         <button className="button menu-exit" onClick={() => setScreen('title')}>Exit</button>
       </div>
     </section>
@@ -149,12 +157,26 @@ export function App() {
 
   if (screen === 'creator') return <Creator onBack={() => setScreen('menu')} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
-  if (screen === 'hunt' && hunt) return <Battle character={hunt} reward={reward} error={error} conflict={conflict} onVictory={saveReward}
-    onLeave={() => { setScreen('camp'); setHunt(null) }} onReload={enterMenu} />
+  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} enemy={hunt.enemy} reward={reward} error={error} conflict={conflict} onVictory={saveReward}
+    onLeave={() => { setScreen('field'); setHunt(null) }} onReload={enterMenu} />
 
-  if (save) return <Camp character={save.character} busy={saving} notice={notice} error={error} conflict={conflict}
-    onChange={(character, message) => persist(character, message)} onSave={exit => persist(save.character, 'Progress saved', exit)} onReload={enterMenu}
-    onHunt={() => { setHunt(save.character); setError(''); setReward('idle'); setScreen('hunt') }} />
+  if (!save) return null
+  const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
+
+  if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('town') : setScreen('town')} />
+
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onOutfitter={() => setScreen('camp')} onField={() => travel('field')} />
+
+  if (screen === 'field') return <FieldMap {...mapStatus} onTown={() => travel('town')} onEncounter={id => {
+    setHunt({ character: save.character, enemy: enemies[id] })
+    setError('')
+    setReward('idle')
+    setScreen('hunt')
+  }} />
+
+  if (screen === 'camp') return <Camp character={save.character} busy={saving} notice={notice} error={error} conflict={conflict}
+    onChange={(character, message) => persist(character, message)} onSave={exit => persist(save.character, 'Progress saved', exit ? 'menu' : undefined)} onReload={enterMenu}
+    onTown={() => setScreen('town')} />
 
   return null
 }
@@ -175,7 +197,7 @@ function ReplaceDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfir
   useEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} className="paper replace-dialog" aria-labelledby="replace-title" onCancel={event => { event.preventDefault(); onCancel() }}>
     <h2 id="replace-title">Start a new game?</h2>
-    <p>Your current save will be replaced when the new character reaches camp.</p>
+    <p>Your current save will be replaced when the new character enters the guild hall.</p>
     <div className="center-actions"><button className="button" autoFocus onClick={onCancel}>Cancel</button><button className="button primary" onClick={onConfirm}>Create a New Character</button></div>
   </dialog>
 }

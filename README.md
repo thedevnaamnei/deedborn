@@ -2,7 +2,7 @@
 
 Deedborn is a browser-first, turn-based 2D medieval fantasy RPG. Text tells the story and records what happened in combat. Painted paper standees bring each fight to life. Every character starts on the same skill tree and grows through the skills they learn.
 
-[Play the browser demo](https://thedevnaamnei.github.io/deedborn/) · [First playable demo plan](docs/first-demo.md)
+[Play the browser demo](https://thedevnaamnei.github.io/deedborn/) · [Demo plan](docs/first-demo.md) · [Visual direction](docs/visual-direction.md)
 
 ## Battle reference
 
@@ -23,7 +23,7 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 ## Classless progression
 
-Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. Each point unlocks one active or passive skill in a shared tree with at least **400 unlockable skills**. A fully spent build at level 99 can learn just under a quarter of a 400-node tree.
+Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. Each point unlocks an active skill, conditional passive, or always-on stat node in a shared tree with at least **400 unlockable nodes**. A fully spent build at level 99 can unlock just under a quarter of a 400-node tree.
 
 Everyone starts at the same point. The tree connects weapons, guard, movement, remedies, hexes, and fire. Active nodes unlock moves, passive nodes modify them, and bridges between disciplines let players put together combinations like a shield counter that sets the attacker ablaze. Larger passives can change the rules of a build and ask the player to accept a trade-off. [Read the skill tree design draft](docs/skill-tree.md).
 
@@ -36,7 +36,11 @@ Everyone starts at the same point. The tree connects weapons, guard, movement, r
 
 ## Story and campaign ideas
 
-The opening idea follows a traveler through a fractured kingdom, using a half-burned atlas to choose roads. Short passages preview encounters. Recovered field manuals, notes, and torn pages can teach techniques. After a fight, the battle record shows when a move or passive mattered, and rewards let the player develop their build before the next encounter.
+After naming their character, the player meets the guildmaster in Ashford in a visual-novel-style conversation. Ashford is a safe town with NPCs. The North Road is a field map with level 1 enemies, and selecting an encounter opens the turn-based battle. Later fields and dungeons can have higher enemy level ranges. The range describes the opposition on the map.
+
+The wider campaign can use a half-burned atlas to choose roads. Recovered field manuals, notes, and torn pages can teach techniques. A battle record shows when a move or passive mattered.
+
+Level 1 requires **10 XP**, level 2 requires **14 XP**, and the requirement grows by **40% per level** before rounding to whole XP. Each starter enemy gives 1 XP, so level 2 takes ten wins. Equipment adds its own stats to the character’s base values. The six weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome.
 
 *The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. The chapter prototype could test 24 nodes from the full tree, including six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
 
@@ -46,6 +50,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The first playable demo starts at the title screen and takes the player through character creation, camp, and one troll hunt at the ruined arch. A player can earn a drop, upgrade a weapon, and load the same character after refreshing the browser. The [demo plan](docs/first-demo.md) defines the screens, save checkpoints, and equipment loop.
+The playable demo follows character creation, the guild introduction, Ashford, and the North Road. A player can talk to NPCs, equip weapons and armor, choose a goblin or troll encounter, earn upgrade materials and XP, and load their progress after refreshing the browser. The [demo plan](docs/first-demo.md) defines the screens, save checkpoints, and equipment loop.
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).

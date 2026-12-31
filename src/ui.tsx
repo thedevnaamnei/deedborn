@@ -1,6 +1,12 @@
-const glyphs = { sword: '⚔', shield: '⛨', spear: '↟', bash: '✷', scrap: '◆', hunt: '✧' }
+import type { CSSProperties } from 'react'
+
+const glyphs = { sword: '⚔', shield: '⛨', spear: '↟', axe: '⚒', bow: '➶', staff: '⚚', tome: '▤', bash: '✷', spell: '✦', scrap: '◆', hunt: '✧' }
+const paintedIcons = { sword: '0%', shield: '50%', bash: '100%' } as const
 
 export function Icon({ kind }: { kind: keyof typeof glyphs }) {
+  if (kind === 'sword' || kind === 'shield' || kind === 'bash') {
+    return <span className={`icon icon-painted icon-${kind}`} style={{ '--icon-offset': paintedIcons[kind] } as CSSProperties} aria-hidden="true" />
+  }
   return <span className={`icon icon-${kind}`} aria-hidden="true">{glyphs[kind]}</span>
 }
 

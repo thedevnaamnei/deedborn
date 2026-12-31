@@ -19,7 +19,6 @@ export function Creator({ onBack, onCreate }: { onBack: () => void; onCreate: (c
     </header>
     <div className="creator-layout">
       <aside className="portrait-panel">
-        <div className="portrait-circle" />
         <AvatarArt avatar={avatar} weapon="sword" className="creator-avatar" />
         <div className="portrait-label"><strong>{name.trim() || 'Your character'}</strong><span>Level 1</span></div>
       </aside>

@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef } from 'react'
-import { hairColors, skinColors, type Avatar, type Weapon } from './game'
+import { grain, hero, loadImage, spearBody, swordBody, weaponBody } from './art'
+import { defaultAvatar, hairColors, skinColors, type Avatar, type Weapon } from './game'
 
 const ink = '#432d22'
 const paper = '#f9e1b5'
+const brushes = new WeakMap<CanvasRenderingContext2D, CanvasPattern>()
 
 const heads = [
   'M72 54 Q68 26 101 25 Q139 23 148 63 L161 77 L149 83 Q146 109 114 113 Q86 111 75 86Z',
@@ -27,15 +29,24 @@ const hairShapes = [
 
 function shape(ctx: CanvasRenderingContext2D, data: string, color: string, border = false) {
   const path = new Path2D(data)
-  ctx.lineJoin = 'round'
+  ctx.lineJoin = border ? 'bevel' : 'round'
   ctx.lineCap = 'round'
   if (border) {
-    ctx.lineWidth = 11
+    ctx.lineWidth = 11.5
     ctx.strokeStyle = paper
     ctx.stroke(path)
   }
   ctx.fillStyle = color
   ctx.fill(path)
+  const brush = brushes.get(ctx)
+  if (brush) {
+    ctx.save()
+    ctx.fillStyle = brush
+    ctx.globalAlpha = .46
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.fill(path)
+    ctx.restore()
+  }
   ctx.strokeStyle = ink
   ctx.lineWidth = border ? 3.8 : 2.5
   ctx.stroke(path)
@@ -85,52 +96,87 @@ function drawHead(ctx: CanvasRenderingContext2D, avatar: Avatar, border: boolean
   }
 }
 
-function drawBody(ctx: CanvasRenderingContext2D, avatar: Avatar, weapon?: Weapon) {
-  const body = avatar.body === 'female'
-  const skin = skinColors[avatar.skin]
-  shape(ctx, 'M82 109 L60 123 L38 176 L35 190 Q64 190 82 175 L108 148Z', '#a54d3a', true)
-  line(ctx, 'M65 137 Q58 163 48 179 M79 134 L66 166', '#783526', 3)
-  shape(ctx, 'M91 171 L115 178 L101 210 L106 226 L72 228 Q63 224 70 215 L80 208Z', '#754931', true)
-  shape(ctx, 'M116 170 L140 172 L150 209 L163 220 Q168 230 155 230 L131 227 L121 217Z', '#885636', true)
-  line(ctx, 'M75 216 L97 215 M136 216 L154 218', '#c78c54', 3)
-  shape(ctx, body ? 'M83 111 L133 111 L148 127 L138 151 L146 174 L123 187 L84 178 L92 150 L76 132Z' : 'M80 113 L131 108 L152 128 L139 152 L146 176 L113 186 L78 176 L83 153 L69 132Z', '#66794e', true)
-  shape(ctx, 'M81 157 Q110 168 141 154 L144 165 Q111 179 80 169Z', '#704a31')
-  shape(ctx, 'M106 162 L121 162 L120 172 L106 172Z', '#e0a953')
-  line(ctx, body ? 'M101 123 L110 147 L128 126' : 'M91 123 L103 138 L132 122', '#95a36c', 3)
-  shape(ctx, 'M77 129 Q89 126 97 142 L109 154 L100 172 Q82 166 76 158 L66 146Z', '#86935b', true)
-  shape(ctx, 'M102 152 Q113 151 118 162 L115 171 L106 175 Q97 171 98 163Z', skin)
-  dot(ctx, 85, 118, 7, '#e0a953')
-  if (weapon === 'sword') {
-    shape(ctx, 'M105 160 L114 155 L157 191 L164 207 L150 204Z', '#d1cec0', true)
-    line(ctx, 'M105 174 L120 156', '#ab6a43', 5)
-    shape(ctx, 'M140 117 Q169 110 184 128 Q193 153 174 176 L161 185 L142 173 Q126 153 132 129Z', '#ad7847', true)
-    shape(ctx, 'M145 123 Q166 117 177 131 Q181 151 169 166 L161 174 L148 164 Q136 149 140 131Z', '#677b49')
-    dot(ctx, 159, 146, 6, '#dfad6a')
-  } else if (weapon === 'spear') {
-    line(ctx, 'M55 223 L187 113', paper, 14)
-    line(ctx, 'M55 223 L187 113', ink, 8)
-    line(ctx, 'M55 223 L187 113', '#a77346', 4)
-    shape(ctx, 'M178 123 L182 103 L208 92 L199 116Z', '#ccd2c2', true)
-    shape(ctx, 'M107 171 Q105 161 115 158 L125 163 L118 174Z', skin)
+function paintedGrip(ctx: CanvasRenderingContext2D, path: string) {
+  line(ctx, path, paper, 13)
+  line(ctx, path, ink, 8)
+  line(ctx, path, '#9e6538', 4)
+}
+
+function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: Weapon) {
+  switch (weapon) {
+    case 'axe':
+      paintedGrip(ctx, 'M169 190 L202 150 M212 133 L229 113')
+      shape(ctx, 'M200 112 L216 86 L237 87 L233 113 L219 123 L213 118Z', '#b9b6aa', true)
+      line(ctx, 'M219 94 L230 92 L226 106', '#f1e3bb', 2.5)
+      break
+    case 'bow':
+      paintedGrip(ctx, 'M192 86 Q231 92 228 141 Q230 179 196 191')
+      line(ctx, 'M192 87 L184 145 L196 191', '#58402c', 2)
+      line(ctx, 'M178 145 L233 140', paper, 6)
+      line(ctx, 'M178 145 L233 140', '#533924', 2)
+      shape(ctx, 'M235 140 L224 135 L225 145Z', '#c6c2b1')
+      break
+    case 'staff':
+      paintedGrip(ctx, 'M182 209 L202 153 M207 133 L217 92')
+      shape(ctx, 'M207 91 L210 71 L224 64 L231 86 L218 96Z', '#827baf', true)
+      shape(ctx, 'M215 73 L224 66 L225 84 L219 90Z', '#bab0d1')
+      break
+    case 'tome':
+      shape(ctx, 'M178 119 L202 123 L211 112 L236 111 L233 149 L211 157 L202 162 L176 153Z', '#97624a', true)
+      shape(ctx, 'M181 115 L205 121 L213 110 L232 108 L230 143 L210 152 L205 155 L179 150Z', '#edd4a0')
+      line(ctx, 'M205 121 L205 151 M184 127 L199 131 M184 135 L196 139 M213 122 L226 116 M212 132 L224 127', '#936e4c', 1.9)
+      break
   }
 }
 
-export function AvatarArt({ avatar, weapon, thumbnail = false, className }: { avatar: Avatar; weapon?: Weapon; thumbnail?: boolean; className?: string }) {
+function usesReference(avatar: Avatar, weapon: Weapon) {
+  return weapon === 'sword' && (Object.keys(defaultAvatar) as (keyof Avatar)[]).every(key => defaultAvatar[key] === avatar[key])
+}
+
+export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, className }: { avatar: Avatar; weapon?: Weapon; thumbnail?: boolean; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const useReference = !thumbnail && usesReference(avatar, weapon)
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
-    ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
-    ctx.save()
-    if (thumbnail) {
-      ctx.scale(.88, .88)
-      ctx.translate(-44, 1)
-    } else {
-      ctx.scale(2, 2)
-      drawBody(ctx, avatar, weapon)
+    let current = true
+    const bodyImage = weapon === 'sword' ? swordBody : weapon === 'spear' ? spearBody : weaponBody
+    const body = thumbnail ? Promise.resolve(null) : loadImage(bodyImage)
+    function draw(bodyArt?: HTMLImageElement | null, texture?: HTMLImageElement) {
+      if (!ctx || !current) return
+      ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+      if (texture) {
+        const brush = ctx.createPattern(texture, 'repeat')
+        if (brush) {
+          brush.setTransform(new DOMMatrix().scale(.16))
+          brushes.set(ctx, brush)
+        }
+      }
+      ctx.save()
+      if (thumbnail) {
+        ctx.scale(.88, .88)
+        ctx.translate(-44, 1)
+      } else {
+        ctx.scale(2, 2)
+        if (bodyArt) {
+          const narrow = avatar.body === 'female' ? 10 : 0
+          if (weapon === 'sword') ctx.drawImage(bodyArt, narrow / 2, 73, 242 - narrow, 169)
+          else if (weapon === 'spear') ctx.drawImage(bodyArt, -10 + narrow / 2, 66, 260 - narrow, 178)
+          else {
+            ctx.drawImage(bodyArt, -6 + narrow / 2, 66, 251 - narrow, 180)
+            drawHeldItem(ctx, weapon)
+          }
+        }
+        ctx.translate(weapon === 'sword' ? 15 : 14, weapon === 'spear' ? 11 : 3)
+      }
+      drawHead(ctx, avatar, true)
+      ctx.restore()
     }
-    drawHead(ctx, avatar, true)
-    ctx.restore()
-  }, [avatar, weapon, thumbnail])
-  return <canvas ref={canvas} width={thumbnail ? 106 : 440} height={thumbnail ? 113 : 480} className={className} aria-hidden="true" />
+    draw()
+    Promise.all([body, loadImage(grain)]).then(([bodyArt, texture]) => draw(bodyArt, texture)).catch(() => draw())
+    return () => { current = false }
+  }, [avatar, thumbnail, useReference, weapon])
+
+  if (useReference) return <img src={hero} width={1312} height={1199} className={className} alt="" />
+  return <canvas ref={canvas} width={thumbnail ? 106 : 480} height={thumbnail ? 113 : 480} className={className} aria-hidden="true" />
 }
