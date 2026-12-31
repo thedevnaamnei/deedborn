@@ -104,6 +104,12 @@ function paintedGrip(ctx: CanvasRenderingContext2D, path: string) {
 
 function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: Weapon) {
   switch (weapon) {
+    case 'club':
+      paintedGrip(ctx, 'M174 185 L201 148 M209 133 L218 108')
+      shape(ctx, 'M199 123 L199 105 L212 75 Q224 65 237 75 L237 94 L221 122 L211 131Z', '#9c5936', true)
+      shape(ctx, 'M209 83 Q216 67 233 73 L237 81 L231 91 L224 86 L217 93 L208 91Z', '#7d883d')
+      line(ctx, 'M212 114 L221 98 M216 118 L228 98', '#c0854b', 2)
+      break
     case 'axe':
       paintedGrip(ctx, 'M169 190 L202 150 M212 133 L229 113')
       shape(ctx, 'M200 112 L216 86 L237 87 L233 113 L219 123 L213 118Z', '#b9b6aa', true)

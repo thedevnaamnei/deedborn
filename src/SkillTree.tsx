@@ -1,0 +1,161 @@
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
+import { isSkillReachable, learnSkill, skillLinks, skills, type Character, type Skill, type SkillPoint } from './game'
+
+const points: Record<SkillPoint, [number, number, string]> = {
+  start: [740, 535, '✦'], guard: [704, 358, '⛨'], brace: [562, 232, '⛨'], plating: [536, 421, '◈'], ironhide: [389, 342, '◈'], counter: [439, 152, '✹'],
+  steady: [870, 360, '✥'], bash: [815, 236, '✹'], force: [959, 514, '✦'], momentum: [1051, 369, '✧'], edge: [1017, 180, '⚔'],
+  vigor: [536, 586, '✚'], hardiness: [330, 532, '✚'], mend: [409, 705, '✚'], fieldcraft: [277, 789, '✧'], reserve: [447, 894, '❖'],
+  focus: [655, 720, '❖'], kindle: [660, 883, '✹'], embers: [552, 1012, '✧'], spark: [784, 1035, '✦'],
+  precision: [933, 638, '✥'], severity: [1091, 610, '✹'], trip: [841, 755, '↪'], footwork: [903, 926, '✧'], aim: [1095, 891, '✥'],
+}
+
+const skillIds = Object.keys(skills) as Skill[]
+const groups = [
+  { name: 'Guard', x: 490, y: 81 }, { name: 'Weapons', x: 1045, y: 113 },
+  { name: 'Remedies', x: 243, y: 620 }, { name: 'Fire', x: 670, y: 1105 }, { name: 'Footwork', x: 1150, y: 768 },
+]
+
+interface Camera { x: number; y: number; scale: number }
+
+interface Props {
+  character: Character
+  locked: boolean
+  notice: string
+  error: string
+  conflict: boolean
+  onBack: () => void
+  onReload: () => void
+  onInvest: (character: Character, notice: string) => void
+}
+
+export function SkillTree({ character, locked, notice, error, conflict, onBack, onReload, onInvest }: Props) {
+  const [selected, select] = useState<SkillPoint>('start')
+  const [camera, setCamera] = useState<Camera>({ x: 0, y: 0, scale: 1 })
+  const [dragging, setDragging] = useState(false)
+  const viewport = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ pointer: number; x: number; y: number; camera: Camera; moved: boolean } | null>(null)
+  const ignoreClick = useRef(false)
+  const available = character.level - character.learned.length
+  const isKnown = (id: SkillPoint) => id === 'start' || character.learned.includes(id)
+  const known = isKnown(selected)
+  const reachable = selected !== 'start' && isSkillReachable(character.learned, selected)
+  const node = selected === 'start' ? null : skills[selected]
+
+  function zoom(factor: number, x: number, y: number) {
+    setCamera(old => {
+      const scale = Math.max(.36, Math.min(1.7, old.scale * factor))
+      const ratio = scale / old.scale
+      return { x: x - (x - old.x) * ratio, y: y - (y - old.y) * ratio, scale }
+    })
+  }
+
+  function center() {
+    const element = viewport.current
+    if (!element) return
+    const scale = element.clientWidth < 550 ? .56 : Math.min(.86, Math.max(.59, element.clientHeight / 1130))
+    setCamera({ x: element.clientWidth / 2 - points.start[0] * scale, y: element.clientHeight * .47 - points.start[1] * scale, scale })
+  }
+
+  useLayoutEffect(center, [])
+  useEffect(() => {
+    const element = viewport.current
+    if (!element) return
+    const wheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const area = element.getBoundingClientRect()
+      zoom(Math.exp(-event.deltaY * .00135), event.clientX - area.left, event.clientY - area.top)
+    }
+    element.addEventListener('wheel', wheel, { passive: false })
+    return () => element.removeEventListener('wheel', wheel)
+  }, [])
+
+  function beginDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || drag.current) return
+    ignoreClick.current = false
+    drag.current = { pointer: event.pointerId, x: event.clientX, y: event.clientY, camera, moved: false }
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drag.current
+    if (!gesture || event.pointerId !== gesture.pointer) return
+    const dx = event.clientX - gesture.x
+    const dy = event.clientY - gesture.y
+    if (!gesture.moved && Math.hypot(dx, dy) < 6) return
+    if (!gesture.moved) {
+      gesture.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setDragging(true)
+    }
+    setCamera({ ...gesture.camera, x: gesture.camera.x + dx, y: gesture.camera.y + dy })
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointer !== event.pointerId) return
+    ignoreClick.current = drag.current.moved
+    drag.current = null
+    setDragging(false)
+  }
+
+  function zoomFromCenter(factor: number) {
+    const rect = viewport.current?.getBoundingClientRect()
+    if (rect) zoom(factor, rect.width / 2, rect.height * .47)
+  }
+
+  function pick(id: SkillPoint, keyboard: boolean) {
+    if (ignoreClick.current && !keyboard) return
+    select(id)
+    if (keyboard && viewport.current) {
+      const rect = viewport.current.getBoundingClientRect()
+      const [x, y] = points[id]
+      const displayX = x * camera.scale + camera.x
+      const displayY = y * camera.scale + camera.y
+      if (displayX < 50 || displayX > rect.width - 50 || displayY < 90 || displayY > rect.height - 125) {
+        setCamera({ x: rect.width / 2 - x * camera.scale, y: rect.height * .45 - y * camera.scale, scale: camera.scale })
+      }
+    }
+  }
+
+  return <main className="tree-screen">
+    <div className={`tree-viewport${dragging ? ' dragging' : ''}`} ref={viewport} aria-label="Skill tree map"
+      onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+      onPointerLeave={event => { if (!drag.current?.moved) endDrag(event) }}>
+      <div className="tree-atlas" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}>
+        <div className="atlas-orbit inner-orbit" aria-hidden="true" /><div className="atlas-orbit outer-orbit" aria-hidden="true" />
+        {groups.map(group => <span className="atlas-region" key={group.name} style={{ left: group.x, top: group.y }} aria-hidden="true">{group.name}</span>)}
+        {skillLinks.map(([from, to]) => {
+          const [x, y] = points[from]
+          const [endX, endY] = points[to]
+          const linkKnown = isKnown(from) && isKnown(to)
+          const linkVisible = isKnown(from) || isKnown(to)
+          return <i key={`${from}-${to}`} aria-hidden="true" className={`atlas-ink${linkKnown ? ' invested' : linkVisible ? ' open' : ''}`}
+            style={{ left: x, top: y, width: Math.hypot(endX - x, endY - y), transform: `rotate(${Math.atan2(endY - y, endX - x)}rad)` }} />
+        })}
+        {(['start', ...skillIds] as SkillPoint[]).map(id => {
+          const [x, y, symbol] = points[id]
+          const label = id === 'start' ? 'Origin' : skills[id].name
+          const state = isKnown(id) ? 'invested' : id !== 'start' && isSkillReachable(character.learned, id) ? 'open' : 'distant'
+          return <button key={id} className={`atlas-node ${id === 'start' ? 'origin' : skills[id].type.toLowerCase()} ${state}`} style={{ left: x, top: y }}
+            data-node={id} aria-label={label} aria-pressed={selected === id} onClick={event => pick(id, event.detail === 0)}>
+            <span className="atlas-token" aria-hidden="true">{symbol}</span><span className="atlas-name" aria-hidden="true">{label}</span>
+          </button>
+        })}
+      </div>
+    </div>
+    <header className="tree-header"><button className="button quiet" onClick={onBack} disabled={locked && !conflict}>‹ Back</button><h1 className="map-title">Skill Tree</h1><span className="tree-points">{available} {available === 1 ? 'point' : 'points'} available</span></header>
+    <div className="atlas-tools" role="group" aria-label="Skill tree navigation">
+      <button className="button small" aria-label="Zoom out" onClick={() => zoomFromCenter(1 / 1.2)}>−</button>
+      <button className="button small" onClick={center}>Center</button>
+      <button className="button small" aria-label="Zoom in" onClick={() => zoomFromCenter(1.2)}>+</button>
+    </div>
+    <section className="node-note" aria-label="Selected node">
+      <p className="eyebrow">{node ? node.type === 'Stat' ? 'Always-on stat' : node.type : 'Starting point'}</p>
+      <h2>{node?.name ?? 'Origin'}</h2>
+      <p>{node?.description ?? 'Drag the map to explore, then select a connected node to invest a point.'}</p>
+      {node && <button className="button primary" disabled={locked || known || !reachable || available < 1}
+        onClick={() => { if (selected !== 'start') onInvest(learnSkill(character, selected), `${node.name} learned · Saved`) }}>
+        {known ? 'Learned' : !reachable ? 'Connect a path first' : available < 1 ? 'No points available' : 'Invest 1 Point'}
+      </button>}
+      {error ? <p className="tree-message" role="alert">{error} {conflict && <button className="button small" onClick={onReload}>Return to Menu</button>}</p> : notice && selected !== 'start' ? <p className="tree-message" role="status">{notice}</p> : null}
+    </section>
+  </main>
+}

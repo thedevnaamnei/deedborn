@@ -12,10 +12,9 @@ This is the visual reference for the game. The hero stands on the left, with the
 
 ## Combat and skill selection
 
-1. Read the enemy's intent and choose an active skill from the bottom strip.
-2. Click or tap a fighter if the move needs a target.
-3. Resolve the move and any triggered passives, show the effects, and record important outcomes in a short battle log.
-4. Hand the turn to the enemy side, then return control to the player.
+1. Read the enemy's intent and click or tap a skill card to select it.
+2. Double-click or double-tap the same card to use the move. With a keyboard, activate the selected card with Enter or Space.
+3. Resolve the player’s move and enemy response, then show the latest result under the skill strip. The Battle Log opens a parchment journal grouped by turn.
 
 The skill picker is a single horizontal scroller of compact, hand-cut cards. Each card shows a painted icon and short name. Search sits beside the strip and stays in place as the cards scroll. A partly visible card and a slim scrollbar signal that more skills are available. The early game starts with a few choices. The late-game interface should handle about **50–60 skills**, with **56** shown in the mockup.
 
@@ -25,7 +24,7 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. Each point unlocks an active skill, conditional passive, or always-on stat node in a shared tree with at least **400 unlockable nodes**. A fully spent build at level 99 can unlock just under a quarter of a 400-node tree.
 
-Everyone starts at the same point. The tree connects weapons, guard, movement, remedies, hexes, and fire. Active nodes unlock moves, passive nodes modify them, and bridges between disciplines let players put together combinations like a shield counter that sets the attacker ablaze. Larger passives can change the rules of a build and ask the player to accept a trade-off. [Read the skill tree design draft](docs/skill-tree.md).
+Everyone starts at the same point. In the demo, drag or zoom the atlas to explore 24 connected nodes, select a node to inspect it, and invest in a node linked to the origin or an allocated node. The wider tree connects weapons, guard, movement, remedies, hexes, and fire. [Read the skill tree design](docs/skill-tree.md).
 
 ## Art, animation, and customization
 
@@ -50,6 +49,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The playable demo follows character creation, the guild introduction, Ashford, and the North Road. A player can talk to NPCs, equip weapons and armor, choose a goblin or troll encounter, earn upgrade materials and XP, and load their progress after refreshing the browser. The [demo plan](docs/first-demo.md) defines the screens, save checkpoints, and equipment loop.
+The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has eleven separate goblin encounters and one Moss Troll boss. A win removes that encounter from the map and saves its loot. The Mosswood Club becomes an equipable weapon in the player’s satchel after the boss fight. [Read the demo plan](docs/first-demo.md).
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).

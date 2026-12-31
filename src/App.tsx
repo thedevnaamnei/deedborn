@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { Battle, type RewardState } from './Battle'
-import { Camp } from './Camp'
 import { Creator } from './Creator'
+import { Inventory } from './Inventory'
+import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, loadGameArt } from './art'
-import { claimHunt, enemies, locations, type Character, type Checkpoint, type Enemy } from './game'
+import { claimEncounter, locations, type Character, type Checkpoint, type Encounter, type Weapon } from './game'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
-type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'camp' | 'hunt' | Checkpoint
+type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
 
 function minimumLoadTime() {
@@ -23,7 +24,9 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('title')
   const [save, setSave] = useState<SaveRecord | null>(null)
   const [launch, setLaunch] = useState<GameLaunch | null>(null)
-  const [hunt, setHunt] = useState<{ character: Character; enemy: Enemy } | null>(null)
+  const [hunt, setHunt] = useState<{ character: Character; encounter: Encounter } | null>(null)
+  const [inventoryItem, setInventoryItem] = useState<Weapon | 'scrap'>()
+  const [treeBack, setTreeBack] = useState<Screen>('town')
   const [reward, setReward] = useState<RewardState>('idle')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -108,7 +111,7 @@ export function App() {
     setReward('saving')
     setError('')
     try {
-      const character = claimHunt(hunt.character, hunt.enemy)
+      const character = claimEncounter(hunt.character, hunt.encounter)
       setSave(await writeSave(character, save.revision))
       setNotice(character.level > hunt.character.level ? `Level ${character.level} reached · +1 skill point · Saved` : 'Encounter reward collected · Saved')
       setReward('saved')
@@ -124,6 +127,17 @@ export function App() {
   function travel(checkpoint: Checkpoint) {
     if (!save) return
     void persist({ ...save.character, checkpoint }, '', checkpoint)
+  }
+
+  function openInventory(item?: Weapon | 'scrap') {
+    setInventoryItem(item)
+    setHunt(null)
+    setScreen('inventory')
+  }
+
+  function openTree(from: Screen) {
+    setTreeBack(from)
+    setScreen('tree')
   }
 
   if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
@@ -157,26 +171,30 @@ export function App() {
 
   if (screen === 'creator') return <Creator onBack={() => setScreen('menu')} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
-  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} enemy={hunt.enemy} reward={reward} error={error} conflict={conflict} onVictory={saveReward}
-    onLeave={() => { setScreen('field'); setHunt(null) }} onReload={enterMenu} />
+  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} encounter={hunt.encounter} reward={reward} error={error} conflict={conflict} onVictory={saveReward}
+    onLeave={() => { setScreen('field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />
 
   if (!save) return null
-  const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
+  const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
 
   if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('town') : setScreen('town')} />
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onOutfitter={() => setScreen('camp')} onField={() => travel('field')} />
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onField={() => travel('field')} />
 
-  if (screen === 'field') return <FieldMap {...mapStatus} onTown={() => travel('town')} onEncounter={id => {
-    setHunt({ character: save.character, enemy: enemies[id] })
+  if (screen === 'field') return <FieldMap {...mapStatus} onTown={() => travel('town')} onEncounter={encounter => {
+    if (save.character.cleared.includes(encounter.id)) return
+    setHunt({ character: save.character, encounter })
     setError('')
     setReward('idle')
     setScreen('hunt')
   }} />
 
-  if (screen === 'camp') return <Camp character={save.character} busy={saving} notice={notice} error={error} conflict={conflict}
+  if (screen === 'inventory') return <Inventory character={save.character} initialItem={inventoryItem} busy={saving} notice={notice} error={error} conflict={conflict}
     onChange={(character, message) => persist(character, message)} onSave={exit => persist(save.character, 'Progress saved', exit ? 'menu' : undefined)} onReload={enterMenu}
-    onTown={() => setScreen('town')} />
+    onBack={() => setScreen(save.character.checkpoint)} onTree={() => openTree('inventory')} />
+
+  if (screen === 'tree') return <SkillTree character={save.character} locked={saving || conflict} notice={notice} error={error} conflict={conflict}
+    onInvest={(character, message) => persist(character, message)} onBack={() => setScreen(treeBack)} onReload={enterMenu} />
 
   return null
 }

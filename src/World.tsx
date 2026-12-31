@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { fieldMap, guildHall, guildmaster, townMap } from './art'
-import { enemies, enemyExperience, northRoad, TOWN_NAME, type Character, type EnemyId } from './game'
+import { enemies, enemyExperience, northRoad, TOWN_NAME, type Character, type Encounter } from './game'
 
 interface StatusProps {
   busy: boolean
@@ -13,6 +13,8 @@ interface StatusProps {
 interface MapStatusProps extends StatusProps {
   character: Character
   notice: string
+  onInventory: () => void
+  onTree: () => void
   onSaveAndExit: () => void
 }
 
@@ -43,31 +45,36 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
   </main>
 }
 
-export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onOutfitter, onField, onSaveAndExit }: MapStatusProps & { onGuild: () => void; onOutfitter: () => void; onField: () => void }) {
+export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onField, onSaveAndExit }: MapStatusProps & { onGuild: () => void; onField: () => void }) {
   const locked = busy || conflict
   return <main className="map-page town-map" style={{ backgroundImage: `url(${townMap})` }}>
-    <MapHeader name={TOWN_NAME} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} />
+    <MapHeader name={TOWN_NAME} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
     <div className="map-locations" aria-label="Town locations">
       <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>
-      <button className="map-marker marker-outfitter" disabled={locked} onClick={onOutfitter}><strong>Outfitter</strong><span>Equipment, forge, and skills</span></button>
+      <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and forge</span></button>
       <button className="map-marker marker-gate" disabled={locked} onClick={onField}><strong>North Gate</strong><span>Travel to the North Road ›</span></button>
     </div>
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
   </main>
 }
 
-export function FieldMap({ character, busy, error, conflict, notice, onReload, onTown, onEncounter, onSaveAndExit }: MapStatusProps & { onTown: () => void; onEncounter: (id: EnemyId) => void }) {
+export function FieldMap({ character, busy, error, conflict, notice, onReload, onTown, onEncounter, onSaveAndExit, onInventory, onTree }: MapStatusProps & { onTown: () => void; onEncounter: (encounter: Encounter) => void }) {
   const [minimum, maximum] = northRoad.levelRange
   const range = minimum === maximum ? `Enemy level ${minimum}` : `Enemy levels ${minimum}–${maximum}`
   const locked = busy || conflict
+  const remaining = northRoad.encounters.filter(encounter => !character.cleared.includes(encounter.id))
   return <main className="map-page field-map" style={{ backgroundImage: `url(${fieldMap})` }}>
-    <MapHeader name={northRoad.name} description={range} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} />
-    <div className="map-locations" aria-label="Field encounters">
+    <MapHeader name={northRoad.name} description={`${range} · ${remaining.length ? `${remaining.length} left` : 'Road cleared'}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} />
+    <div className="map-locations encounter-locations" aria-label="Field encounters">
       <button className="map-marker marker-town" disabled={locked} onClick={onTown}><strong>‹ Ashford</strong><span>Return to town</span></button>
-      {northRoad.encounters.map(id => {
-        const enemy = enemies[id]
-        return <button key={id} className={`map-marker marker-${id}`} disabled={locked} onClick={() => onEncounter(id)}>
-          <strong>{enemy.name}</strong><span>{enemy.place} · Lv. {enemy.level} · {enemyExperience(enemy.level)} XP</span>
+      {remaining.map(encounter => {
+        const enemy = enemies[encounter.enemy]
+        const boss = 'drop' in encounter
+        return <button key={encounter.id} className={`encounter-pin${boss ? ' boss-pin' : ''}`} disabled={locked} onClick={() => onEncounter(encounter)}
+          style={{ '--pin-x': `${encounter.x}%`, '--pin-y': `${encounter.y}%` } as CSSProperties}
+          aria-label={`${enemy.name} at ${encounter.place}${boss ? ', boss' : ''}`}>
+          <span aria-hidden="true" className="pin-seal">{boss ? '✷' : '⚔'}</span>
+          <span className="pin-label"><strong>{boss ? enemy.name : encounter.place}</strong><small>{boss ? 'Boss · ' : ''}Lv. {enemy.level} · {enemyExperience(enemy.level)} XP</small></span>
         </button>
       })}
     </div>
@@ -75,10 +82,10 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
   </main>
 }
 
-function MapHeader({ name, description, character, disabled, onSaveAndExit }: { name: string; description: string; character: Character; disabled: boolean; onSaveAndExit: () => void }) {
+function MapHeader({ name, description, character, disabled, onSaveAndExit, onInventory, onTree }: { name: string; description: string; character: Character; disabled: boolean; onSaveAndExit: () => void; onInventory: () => void; onTree: () => void }) {
   return <header className="map-header">
     <div className="map-title"><h1>{name}</h1><p>{description}</p></div>
-    <div className="map-actions"><span>{character.name} · Lv. {character.level}</span><button className="button quiet" disabled={disabled} onClick={onSaveAndExit}>Save and Exit</button></div>
+    <div className="map-actions"><span>{character.name} · Lv. {character.level}</span><button className="button quiet" disabled={disabled} onClick={onInventory}>Inventory</button><button className="button quiet" disabled={disabled} onClick={onTree}>Skill Tree</button><button className="button quiet" disabled={disabled} onClick={onSaveAndExit}>Save and Exit</button></div>
   </header>
 }
 

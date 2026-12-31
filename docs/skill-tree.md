@@ -29,7 +29,7 @@ Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each thr
 
 ## First slice of the graph
 
-This draft sketches 12 unlockable nodes from the proposed first chapter. It uses Weapons, Guard, and Fire to test whether cross-branch travel changes how a fight plays. Always-on stat nodes can sit on or branch from these routes as the tree grows, alongside Movement, Remedies, and Hexes. The live demo exposes early Guard and Weapons skills plus six stand-alone stat nodes to test immediate character-sheet changes.
+The browser demo has 24 connected nodes around one common origin. Early routes lead into Guard, Weapons, Remedies, Fire, and Footwork. They include usable moves such as Mend, Kindle, and Trip and passives that strengthen those moves. The following 12-node design sketch illustrates longer cross-branch ideas for the first chapter.
 
 ```mermaid
 flowchart LR
@@ -65,4 +65,4 @@ Both builds learn Shield Bash. One saves it for a block, and the other can use i
 
 ## Navigating the tree
 
-Draw the tree like routes inked across a paper atlas. At low zoom, keep major destinations and connections readable. Let players search for terms like `block` and `burn`, inspect a node, and preview the cheapest route from their learned nodes before they spend points. On touch screens, tapping a node opens its description and point cost in a panel. Spending a point is a separate action.
+The atlas is a full-screen paper map with visible routes and a common origin. Drag with the mouse or touch to pan. Scroll or use the zoom controls to inspect a cluster. Select a node to read its effect and invest from the note when a connecting node is owned. Green routes connect allocated nodes. A later pass can add search, route previews, and refund tools as the tree grows. [Path of Exile passive tree reference](https://www.pathofexile.com/passive-skill-tree)
