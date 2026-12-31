@@ -21,23 +21,23 @@ const assortments: Record<TownId, Assortment> = {
   ashford: {
     essentials: ['smallHealth', 'smallMana'],
     potions: ['lowHealth', 'lowMana', 'largeHealth', 'largeMana', 'ironhideTonic', 'battleTonic'],
-    weapons: ['sword', 'axe', 'club', 'spear', 'bow', 'staff', 'briarBow', 'tome'],
+    weapons: ['sword', 'axe', 'club', 'spear', 'bow', 'staff', 'tome'],
     armor: ['jerkin', 'coat', 'ironbark'],
-    materials: ['scrap', 'resin', 'slate'],
+    materials: ['scrap', 'resin'],
   },
   greyhaven: {
     essentials: ['largeHealth', 'largeMana'],
-    potions: ['highHealth', 'highMana', 'superiorHealth', 'superiorMana', 'ironhideTonic', 'battleTonic'],
-    weapons: ['spear', 'maul', 'briarBow', 'fenStaff', 'axe'],
-    armor: ['ironbark', 'quarryMail', 'fenMantle'],
-    materials: ['scrap', 'resin', 'slate', 'silver', 'glass'],
+    potions: ['lowHealth', 'lowMana', 'highHealth', 'highMana', 'ironhideTonic', 'battleTonic'],
+    weapons: ['maul', 'briarBow', 'fenStaff'],
+    armor: ['quarryMail', 'fenMantle'],
+    materials: ['scrap', 'resin', 'slate', 'silver'],
   },
   rimegate: {
     essentials: ['highHealth', 'highMana'],
     potions: ['largeHealth', 'largeMana', 'superiorHealth', 'superiorMana', 'ironhideTonic', 'battleTonic'],
-    weapons: ['rimeAxe', 'cinderPike', 'glacierStaff', 'galeBow'],
-    armor: ['cinderPlate', 'winterMail', 'glacierPlate'],
-    materials: ['scrap', 'resin', 'slate', 'silver', 'glass', 'core'],
+    weapons: ['rimeAxe', 'cinderPike', 'glacierStaff'],
+    armor: ['winterMail', 'glacierPlate'],
+    materials: ['silver', 'glass', 'core'],
   },
 }
 

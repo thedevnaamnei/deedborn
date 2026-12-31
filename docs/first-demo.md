@@ -97,10 +97,10 @@ Health and mana carry between encounters. Outside combat, recover 1 HP per 20 se
 | Grade | HP restored | Mana restored | Price per potion | Source |
 | --- | ---: | ---: | ---: | --- |
 | Diluted | 8 | 4 | 2 coins | Ashford |
-| Low | 12 | 6 | 3 coins | Ashford |
+| Low | 12 | 6 | 3 coins | Ashford or Greyhaven |
 | Mid | 18 | 9 | 5 coins | All towns |
 | High | 28 | 14 | 8 coins | Greyhaven or Rimegate |
-| Superior | 44 | 22 | 13 coins | Greyhaven or Rimegate |
+| Superior | 44 | 22 | 13 coins | Rimegate |
 | Perfect | Full | Full | | Dungeon bosses |
 
 A dungeon boss has a 0.5% chance to drop Perfect HP and a 0.5% chance to drop Perfect Mana, with at most one Perfect potion per victory. Drink recovery potions from the satchel or use them in battle as a turn. Town stores can stock Ironhide Draught and Battle Draught for 4 coins. They grant 3 armor for three enemy turns or 3 attack power for the next three player turns, respectively. Another dose refreshes the duration.
@@ -110,6 +110,14 @@ Start with four coins and one Diluted potion of each type. Monsters pay a small 
 ## General stores
 
 Every town has a general store with Buy and Sell tabs. Each store rotates its selection on half-hour boundaries and restocks the new shipment. The current window uses the browser clock and is stable across visits and reloads. Purchases reduce the town’s available quantity until the next shipment. Essential recovery potions remain in each store’s assortment and replenish with its shipment.
+
+Each store draws from its own catalog based on nearby field levels. The catalog depends on the town, so players can plan purchases around the route they are taking. Each shipment offers two weapons and one piece of armor drawn from its local catalog.
+
+| Town and nearby fields | Weapons and armor | Recovery potions and materials |
+| --- | --- | --- |
+| Ashford, North Road (1–3) | Starter weapons, Mosswood Club, Leather Jerkin, Padded Coat, and Ironbark Coat | Diluted through Mid, Iron Scrap, and Briar Resin |
+| Greyhaven, Stonecut Pass and Blackfen (7–13) | Knotwood Maul, Briar Bow, Fenlight Staff, Quarry Mail, and Fenweave Mantle | Low through High, Iron Scrap, Briar Resin, Quarry Slate, and Crypt Silver |
+| Rimegate, Whitepine Reach and Glacier Step (21–27) | Rimeforged Axe, Cinder Pike, Glacier Staff, Whitepine Mail, and Glacier Plate | Mid through Superior, Crypt Silver, Ember Glass, and Vault Cores |
 
 Quantities vary within ranges, with less stock as rarity increases. Each stocked weapon or armor piece comes as a single copy. Diluted recovery potions come in shipments of 10–12 per item, Low in 7–9, Mid in 5–6, High in 3–4, and Superior in 1–2. Materials range from 13–15 Iron Scrap to 1–2 Vault Cores. Perfect potions come from dungeon bosses.
 
