@@ -7,18 +7,20 @@ const points: Record<SkillPoint, [number, number, string]> = {
   vigor: [536, 586, '✚'], hardiness: [330, 532, '✚'], mend: [409, 705, '✚'], fieldcraft: [277, 789, '✧'], reserve: [447, 894, '❖'],
   focus: [655, 720, '❖'], kindle: [660, 883, '✹'], embers: [552, 1012, '✧'], spark: [784, 1035, '✦'],
   precision: [933, 638, '✥'], severity: [1091, 610, '✹'], trip: [841, 755, '↪'], footwork: [903, 926, '✧'], aim: [1095, 891, '✥'],
-  bulwark: [2, 307, '◈'], ironWall: [3, 233, '◈'], ironBrawn: [7, 363, '✚'], firmFooting: [1, 158, '◈'], veteranWard: [9, 105, '✚'],
-  keenSteel: [2, 1148, '✦'], hammerHand: [3, 1245, '✦'], battleRhythm: [6, 1330, '✥'], press: [2, 1266, '✦'], hardBlow: [20, 1384, '✹'],
-  roadHeart: [8, 194, '✚'], secondWind: [10, 112, '✚'], breathingRoom: [5, 133, '❖'], tonicLore: [8, 205, '✚'], wellKeeping: [7, 324, '❖'],
-  candlewick: [4, 473, '❖'], firebrand: [3, 575, '✦'], furnace: [3, 775, '✦'], deepWell: [6, 909, '❖'], emberSight: [8, 1011, '✥'],
-  deadeye: [7, 1210, '✥'], cutThrough: [20, 1321, '✹'], hunterStep: [6, 1229, '✥'], finisher: [25, 1353, '✹'],
+  bulwark: [307, 215, '◈'], ironWall: [233, 114, '◈'], ironBrawn: [337, 59, '✚'], firmFooting: [158, 263, '◈'], veteranWard: [105, 149, '✚'],
+  keenSteel: [1148, 220, '✦'], hammerHand: [1245, 289, '✦'], battleRhythm: [1330, 180, '✥'], press: [1266, 416, '✦'], hardBlow: [1384, 337, '✹'],
+  roadHeart: [194, 505, '✚'], secondWind: [112, 647, '✚'], breathingRoom: [133, 789, '❖'], tonicLore: [205, 926, '✚'], wellKeeping: [324, 993, '❖'],
+  candlewick: [438, 1100, '❖'], firebrand: [575, 1155, '✦'], furnace: [775, 1154, '✦'], deepWell: [909, 1093, '❖'], emberSight: [1011, 1023, '✥'],
+  deadeye: [1210, 574, '✥'], cutThrough: [1321, 649, '✹'], hunterStep: [1229, 766, '✥'], finisher: [1353, 831, '✹'],
 }
 
 const skillIds = Object.keys(skills) as Skill[]
 const groups = [
   { name: 'Guard', x: 490, y: 81 }, { name: 'Weapons', x: 1045, y: 113 },
-  { name: 'Remedies', x: 243, y: 620 }, { name: 'Fire', x: 670, y: 1105 }, { name: 'Footwork', x: 1150, y: 768 },
+  { name: 'Remedies', x: 243, y: 620 }, { name: 'Fire', x: 670, y: 1105 }, { name: 'Footwork', x: 1130, y: 704 },
 ]
+const atlasBounds = { left: 24, top: 24, width: 1436, height: 1206 }
+const minimumScale = .36
 
 interface Camera { x: number; y: number; scale: number }
 
@@ -48,7 +50,7 @@ export function SkillTree({ character, locked, notice, error, conflict, onBack, 
 
   function zoom(factor: number, x: number, y: number) {
     setCamera(old => {
-      const scale = Math.max(.36, Math.min(1.7, old.scale * factor))
+      const scale = Math.max(minimumScale, Math.min(1.7, old.scale * factor))
       const ratio = scale / old.scale
       return { x: x - (x - old.x) * ratio, y: y - (y - old.y) * ratio, scale }
     })
@@ -57,8 +59,24 @@ export function SkillTree({ character, locked, notice, error, conflict, onBack, 
   function center() {
     const element = viewport.current
     if (!element) return
-    const scale = element.clientWidth < 550 ? .56 : Math.min(.86, Math.max(.59, element.clientHeight / 1130))
-    setCamera({ x: element.clientWidth / 2 - points.start[0] * scale, y: element.clientHeight * .47 - points.start[1] * scale, scale })
+    const width = element.clientWidth
+    const height = element.clientHeight
+    if (width < 550) {
+      const scale = .56
+      setCamera({ x: width / 2 - points.start[0] * scale, y: height * .47 - points.start[1] * scale, scale })
+      return
+    }
+
+    const topInset = 64
+    const bottomInset = 146
+    const mapHeight = height - topInset - bottomInset
+    const { left, top, width: atlasWidth, height: atlasHeight } = atlasBounds
+    const scale = Math.max(minimumScale, Math.min(.86, (width - 32) / atlasWidth, mapHeight / atlasHeight))
+    setCamera({
+      x: (width - atlasWidth * scale) / 2 - left * scale,
+      y: topInset + (mapHeight - atlasHeight * scale) / 2 - top * scale,
+      scale,
+    })
   }
 
   useLayoutEffect(center, [])
