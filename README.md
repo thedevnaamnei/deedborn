@@ -1,0 +1,47 @@
+# Deedborn
+
+Deedborn is a browser-first, turn-based 2D medieval fantasy RPG. Text tells the story and records what happened in combat. Painted paper standees bring each fight to life. Every character starts on the same skill tree and grows through the skills they learn.
+
+## Battle reference
+
+![Deedborn battle mockup showing a paper hero facing a troll and goblin at a ruined arch, with a searchable skill strip and the Brace tooltip](docs/deedborn-battle-reference.png)
+
+This is the visual reference for the game. The hero stands on the left, with the troll and goblin on the right. A painted arch and layered hills frame the fight. The troll's raised club and red warning marks telegraph its next attack. Health sits at the top corners, the turn indicator sits in the middle, and the skill strip leaves the fighters' silhouettes visible.
+
+## Combat and skill selection
+
+1. Read the enemy's intent and choose an active skill from the bottom strip.
+2. Click or tap a fighter if the move needs a target.
+3. Resolve the move and any triggered passives, show the effects, and record important outcomes in a short battle log.
+4. Hand the turn to the enemy side, then return control to the player.
+
+The skill picker is a single horizontal scroller of compact, hand-cut cards. Each card shows a painted icon and short name. Search sits beside the strip and stays in place as the cards scroll. A partly visible card and a slim scrollbar signal that more skills are available. The early game starts with a few choices. The late-game interface should handle about **50–60 skills**, with **56** shown in the mockup.
+
+Hovering or focusing a skill highlights it in place and shows a description just above the strip. Touch players can inspect a skill before committing their turn. The reference shows **Brace** with the description “Block the next hit this turn.” Other examples are **Strike**, **Shield Bash**, **Kindle**, **Mend**, **Trip**, and **Hex**.
+
+## Classless progression
+
+One extensive skill tree connects weapons, guard, movement, remedies, hexes, and fire. Active nodes unlock moves the player can choose. Passive nodes trigger automatically when their conditions are met or change how an active skill works. Links between branches let the player build around an interaction they discover in battle.
+
+For example, use **Brace** to block a heavy swing, then follow with **Shield Bash**. A fire passive could make that counter ignite the attacker, opening up **Kindle** on a later turn. A build with **Mend** could focus on surviving longer fights.
+
+## Art, animation, and customization
+
+- Paint characters and monsters with simple cartoon shapes, flat colors, and strong silhouettes. Give them thick cream cardstock borders, uneven scissor-cut edges, and occasional tiny frays.
+- Stage the 2D cutouts upright on a painted backdrop. Layer scenery and add contact shadows beneath the standees to give the scene depth. Carry the same cut-paper edges and texture into UI panels and skill icons.
+- Give each skill **at most four distinct animation frames**. Standees can slide, pivot, flip, or swap to another angle. For Shield Bash, the hero raises the shield, lunges, lands with a jagged paper spark as the troll tips back, then settles into their starting pose. A brief hold can emphasize the impact.
+- Build the hero from interchangeable appearance parts. Target **at least 15 variations each for hair, face, and legs**.
+
+## Story and campaign ideas
+
+The opening idea follows a traveler through a fractured kingdom, using a half-burned atlas to choose roads. Short passages preview encounters. Recovered field manuals, notes, and torn pages can teach techniques. After a fight, the battle record shows when a move or passive mattered, and rewards let the player develop their build before the next encounter.
+
+*The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. An initial progression pass could try 24 skill nodes and six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
+
+## Browser build
+
+The browser is the first release target across desktop and mobile. Windows, Linux, and Android launchers can follow later. Mac and iOS players can use the browser version.
+
+The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
+
+The first playable milestone is one troll fight at the ruined arch with **Strike**, **Brace**, and **Shield Bash**. It should let the player read the club windup, choose a response, see the paper cutouts react, and play through the turn handoff with mouse, keyboard, or touch.
