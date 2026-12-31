@@ -6,7 +6,7 @@ import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, loadGameArt } from './art'
-import { claimEncounter, locations, type Character, type Checkpoint, type Encounter, type Weapon } from './game'
+import { claimEncounter, locations, type Character, type Checkpoint, type Encounter, type InventoryItem, type LootItem } from './game'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
 type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | Checkpoint
@@ -25,7 +25,7 @@ export function App() {
   const [save, setSave] = useState<SaveRecord | null>(null)
   const [launch, setLaunch] = useState<GameLaunch | null>(null)
   const [hunt, setHunt] = useState<{ character: Character; encounter: Encounter } | null>(null)
-  const [inventoryItem, setInventoryItem] = useState<Weapon | 'scrap'>()
+  const [inventoryItem, setInventoryItem] = useState<InventoryItem>()
   const [treeBack, setTreeBack] = useState<Screen>('town')
   const [reward, setReward] = useState<RewardState>('idle')
   const [notice, setNotice] = useState('')
@@ -105,13 +105,13 @@ export function App() {
     }
   }
 
-  async function saveReward() {
+  async function saveReward(loot: readonly LootItem[]) {
     if (operation.current || !hunt || !save || reward === 'saved') return
     operation.current = true
     setReward('saving')
     setError('')
     try {
-      const character = claimEncounter(hunt.character, hunt.encounter)
+      const character = claimEncounter(hunt.character, hunt.encounter, loot)
       setSave(await writeSave(character, save.revision))
       setNotice(character.level > hunt.character.level ? `Level ${character.level} reached · +1 skill point · Saved` : 'Encounter reward collected · Saved')
       setReward('saved')
@@ -129,7 +129,7 @@ export function App() {
     void persist({ ...save.character, checkpoint }, '', checkpoint)
   }
 
-  function openInventory(item?: Weapon | 'scrap') {
+  function openInventory(item?: InventoryItem) {
     setInventoryItem(item)
     setHunt(null)
     setScreen('inventory')

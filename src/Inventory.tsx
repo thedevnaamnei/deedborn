@@ -1,13 +1,11 @@
 import { useState } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { armorIds, armors, LEVEL_CAP, stats, upgradeWeapon, weapons, xpForLevel, type Armor, type Character, type Stats, type Weapon } from './game'
+import { armors, LEVEL_CAP, stats, upgradeWeapon, weapons, xpForLevel, type Character, type InventoryItem, type Stats } from './game'
 import { Icon, Progress } from './ui'
-
-type Item = { kind: 'weapon'; id: Weapon } | { kind: 'armor'; id: Armor } | { kind: 'material'; id: 'scrap' }
 
 interface Props {
   character: Character
-  initialItem?: Weapon | 'scrap'
+  initialItem?: InventoryItem
   busy: boolean
   notice: string
   error: string
@@ -20,13 +18,13 @@ interface Props {
 }
 
 export function Inventory({ character, initialItem, busy, notice, error, conflict, onChange, onSave, onBack, onTree, onReload }: Props) {
-  const [selected, select] = useState<Item>(initialItem === 'scrap' ? { kind: 'material', id: 'scrap' } : { kind: 'weapon', id: initialItem ?? character.equipped })
-  const [tab, setTab] = useState<Item['kind']>(selected.kind)
+  const [selected, select] = useState<InventoryItem>(initialItem ?? { kind: 'weapon', id: character.equipped })
+  const [tab, setTab] = useState<InventoryItem['kind']>(selected.kind)
   const { health, mana, power, armor, critChance, critDamage } = stats(character)
   const atForge = character.checkpoint === 'town'
   const locked = busy || conflict
 
-  function changeTab(kind: Item['kind']) {
+  function changeTab(kind: InventoryItem['kind']) {
     setTab(kind)
     if (kind === 'weapon') select({ kind, id: character.equipped })
     if (kind === 'armor') select({ kind, id: character.armor })
@@ -37,7 +35,9 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
     if (selected.kind === 'weapon' && character.ownedWeapons.includes(selected.id)) {
       onChange({ ...character, equipped: selected.id }, `${weapons[selected.id].name} equipped · Saved`)
     }
-    if (selected.kind === 'armor') onChange({ ...character, armor: selected.id }, `${armors[selected.id].name} equipped · Saved`)
+    if (selected.kind === 'armor' && character.ownedArmor.includes(selected.id)) {
+      onChange({ ...character, armor: selected.id }, `${armors[selected.id].name} equipped · Saved`)
+    }
   }
 
   const weapon = selected.kind === 'weapon' ? weapons[selected.id] : null
@@ -73,7 +73,7 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
           {tab === 'weapon' && character.ownedWeapons.map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'weapon', id })}>
             <Icon kind={weapons[id].icon} /><strong>{weapons[id].name}{character.upgrades[id] ? ' +1' : ''}</strong>{id === character.equipped && <small>Equipped</small>}
           </button>)}
-          {tab === 'armor' && armorIds.map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'armor', id })}>
+          {tab === 'armor' && character.ownedArmor.map(id => <button className="satchel-slot" key={id} aria-pressed={selected.id === id} onClick={() => select({ kind: 'armor', id })}>
             <Icon kind="shield" /><strong>{armors[id].name}</strong>{id === character.armor && <small>Equipped</small>}
           </button>)}
           {tab === 'material' && (character.scrap > 0 ? <button className="satchel-slot" aria-pressed="true" onClick={() => select({ kind: 'material', id: 'scrap' })}><Icon kind="scrap" /><strong>Iron Scrap ×{character.scrap}</strong></button> : <p className="empty-satchel">Your materials pouch is empty.</p>)}
@@ -82,7 +82,7 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
           <div><h2>{item?.name ?? 'Iron Scrap'}{upgraded ? ' +1' : ''}</h2>
             {selected.kind === 'material' ? <p>{character.scrap} carried · Spend scrap on weapon upgrades in Ashford.</p> : <>
               <p>{item?.description}</p>{weapon && <p className="item-mods">{weaponModifiers(weapon.stats, upgraded * 2)}</p>}
-              {selected.id === 'club' && <p>Dropped by the Moss Troll at the Ruined Arch.</p>}
+              {(selected.id === 'club' || selected.id === 'maul' || selected.id === 'ironbark') && <p>Dropped by the Moss Troll at the Ruined Arch.</p>}
             </>}
           </div>
           {selected.kind !== 'material' && <div className="item-actions">

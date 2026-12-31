@@ -12,7 +12,7 @@ Use texture, thick cream edges, angular cuts, restrained earthy pigments, and sm
 
 ## Towns, fields, and conversation
 
-Treat maps as illustrated paper dioramas. Place location markers beside the corresponding buildings and terrain on a wide screen, then bring the markers within easy touch reach on a phone. Use the same parchment labels for a safe town, a field’s enemy level range, and an encounter’s reward. The guild conversation uses the same art medium. Large standees and a single dialogue strip carry the scene.
+Treat maps as illustrated paper dioramas. Place location markers beside buildings and terrain on a wide screen, then bring them within easy touch reach on a phone. Use head crops from the battle art for enemy portraits, so a player recognizes the enemy before entering combat. Show its level and XP on the parchment label, and give the field boss a larger frame. The map recommendation comes from its regular encounters. The guild conversation uses the same art medium. Large standees and a single dialogue strip carry the scene.
 
 ## Art sources
 

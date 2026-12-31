@@ -110,6 +110,12 @@ function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: Weapon) {
       shape(ctx, 'M209 83 Q216 67 233 73 L237 81 L231 91 L224 86 L217 93 L208 91Z', '#7d883d')
       line(ctx, 'M212 114 L221 98 M216 118 L228 98', '#c0854b', 2)
       break
+    case 'maul':
+      paintedGrip(ctx, 'M169 193 L201 148 M210 132 L217 107')
+      shape(ctx, 'M194 109 L192 90 L205 74 L227 76 L238 90 L232 113 L214 122Z', '#817b68', true)
+      shape(ctx, 'M199 83 L208 77 L214 82 L206 113 L199 108Z', '#ad855b')
+      line(ctx, 'M219 85 L228 92 L222 104', '#aea58a', 2.3)
+      break
     case 'axe':
       paintedGrip(ctx, 'M169 190 L202 150 M212 133 L229 113')
       shape(ctx, 'M200 112 L216 86 L237 87 L233 113 L219 123 L213 118Z', '#b9b6aa', true)

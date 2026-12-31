@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { clearing, goblin, troll } from './art'
-import { actions, actionDetails, actionName, availableActions, canUseAction, enemies, enemyExperience, enemyIntent, playTurn, startBattle, stats, weapons, weaponSpell, LEVEL_CAP, type Action, type BattleEntry, type Character, type Encounter, type Weapon } from './game'
+import { actions, actionDetails, actionName, availableActions, canUseAction, encounterEnemy, encounterExperience, enemyIntent, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, weaponSpell, LEVEL_CAP, type Action, type BattleEntry, type Character, type Encounter, type InventoryItem, type LootItem } from './game'
 import { Icon, Progress } from './ui'
 
 export type RewardState = 'idle' | 'saving' | 'saved' | 'error'
@@ -12,15 +12,15 @@ interface BattleProps {
   reward: RewardState
   error: string
   conflict: boolean
-  onVictory: () => void
+  onVictory: (loot: readonly LootItem[]) => void
   onLeave: () => void
-  onInventory: (item?: Weapon | 'scrap') => void
+  onInventory: (item: InventoryItem) => void
   onReload: () => void
 }
 
 export function Battle({ character, encounter, reward, error, conflict, onVictory, onLeave, onInventory, onReload }: BattleProps) {
-  const enemy = enemies[encounter.enemy]
-  const drop = 'drop' in encounter ? encounter.drop : undefined
+  const [enemy] = useState(() => encounterEnemy(encounter))
+  const [loot, setLoot] = useState<LootItem[]>([])
   const [battle, setBattle] = useState(() => startBattle(character, enemy))
   const [selection, setSelection] = useState<Action>('strike')
   const [inspected, setInspected] = useState<Action | null>(null)
@@ -38,7 +38,7 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
   const selected = choices.includes(selection) ? selection : choices[0]
   const detail = inspected && choices.includes(inspected) ? inspected : selected
   const intent = enemyIntent(enemy, battle.turn)
-  const rewardXP = character.level === LEVEL_CAP ? 0 : enemyExperience(enemy.level)
+  const rewardXP = character.level === LEVEL_CAP ? 0 : encounterExperience(encounter)
   const showsMana = Boolean(weaponSpell(character.equipped)) || character.learned.some(skill => skill === 'mend' || skill === 'kindle')
   const lastEntry = battle.log.at(-1)!
 
@@ -101,7 +101,11 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
       busy.current = false
       setStage(null)
       setBattle(next)
-      if (next.outcome === 'victory') onVictory()
+      if (next.outcome === 'victory') {
+        const rolled = rollEncounterLoot(encounter)
+        setLoot(rolled)
+        onVictory(rolled)
+      }
     }
   }
 
@@ -131,13 +135,16 @@ export function Battle({ character, encounter, reward, error, conflict, onVictor
         <div>
           <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to the trail'}</h2>
           <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${enemy.scrap} Iron Scrap${reward === 'saved' ? ' · Saved' : ''}` : 'Return to Ashford to change equipment or try another encounter.'}</p>
-          {battle.outcome === 'victory' && drop && <p className="loot-callout"><Icon kind={weapons[drop].icon} /> <strong>{weapons[drop].name}</strong>{reward === 'saved' ? ' added to your inventory.' : ''}</p>}
+          {reward === 'saved' && loot.length > 0 && <ul className="loot-list" aria-label="Gear drops">{loot.map(item => {
+            const details = lootDetails(item)
+            return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong></button></li>
+          })}</ul>}
           {error && <p className="battle-error" role="alert">{error}</p>}
         </div>
         {conflict ? <button className="button primary" onClick={onReload}>Return to Menu</button>
-          : reward === 'error' ? <button className="button primary" onClick={onVictory}>Retry Save</button>
+          : reward === 'error' ? <button className="button primary" onClick={() => onVictory(loot)}>Retry Save</button>
           : <div className="battle-result-actions">
-            {reward === 'saved' && <button className="button" onClick={() => onInventory(drop ?? 'scrap')}>Open Inventory</button>}
+            {reward === 'saved' && <button className="button" onClick={() => onInventory(loot.at(-1) ?? { kind: 'material', id: 'scrap' })}>Open Inventory</button>}
             <button className="button primary" disabled={battle.outcome === 'victory' && reward !== 'saved'} onClick={onLeave}>{reward === 'saving' ? 'Saving reward…' : 'Return to the Road'}</button>
           </div>}
       </div> : <div className="battle-controls paper">

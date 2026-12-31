@@ -47,19 +47,28 @@ export const weapons = {
   staff: { name: 'Ashwood Staff', icon: 'staff', stats: { power: 4, mana: 4 }, description: 'Stores extra mana and casts Ember Bolt.', spell: { name: 'Ember Bolt', cost: 3, bonus: 5 } },
   tome: { name: 'Sorcerer’s Tome', icon: 'tome', stats: { power: 3, mana: 6 }, description: 'A spellbook with a deeper mana pool and a costly burst.', spell: { name: 'Runic Burst', cost: 5, bonus: 8 } },
   club: { name: 'Mosswood Club', icon: 'club', stats: { power: 10 }, description: 'The Moss Troll’s club. A heavy two-handed weapon.' },
+  maul: { name: 'Knotwood Maul', icon: 'club', stats: { power: 11, critDamage: 25 }, description: 'A stone-bound maul from the troll’s hoard.' },
 } as const satisfies Record<string, WeaponDefinition>
 
 export type Weapon = keyof typeof weapons
 export const weaponIds = Object.keys(weapons) as Weapon[]
 export const startingWeapons: Weapon[] = ['sword', 'axe', 'spear', 'bow', 'staff', 'tome']
-export const startingUpgrades: Record<Weapon, 0 | 1> = { sword: 0, axe: 0, spear: 0, bow: 0, staff: 0, tome: 0, club: 0 }
+export const startingUpgrades: Record<Weapon, 0 | 1> = { sword: 0, axe: 0, spear: 0, bow: 0, staff: 0, tome: 0, club: 0, maul: 0 }
 export const armors = {
   jerkin: { name: 'Leather Jerkin', stats: { armor: 1 }, description: '+1 Armor' },
   coat: { name: 'Padded Coat', stats: { health: 4 }, description: '+4 Max Health' },
+  ironbark: { name: 'Ironbark Coat', stats: { health: 6, armor: 1 }, description: '+6 Max Health · +1 Armor' },
 } as const satisfies Record<string, { name: string; stats: Partial<Stats>; description: string }>
 
 export type Armor = keyof typeof armors
 export const armorIds = Object.keys(armors) as Armor[]
+export const startingArmor: Armor[] = ['jerkin', 'coat']
+export type LootItem = { kind: 'weapon'; id: Weapon } | { kind: 'armor'; id: Armor }
+export type InventoryItem = LootItem | { kind: 'material'; id: 'scrap' }
+
+export function lootDetails(item: LootItem) {
+  return item.kind === 'weapon' ? weapons[item.id] : { ...armors[item.id], icon: 'shield' as const }
+}
 export type Action = 'strike' | 'brace' | 'bash' | 'cast' | 'mend' | 'kindle' | 'trip'
 
 export const actions = {
@@ -117,6 +126,7 @@ export interface Character {
   learned: Skill[]
   equipped: Weapon
   ownedWeapons: Weapon[]
+  ownedArmor: Armor[]
   armor: Armor
   upgrades: Record<Weapon, 0 | 1>
   scrap: number
@@ -126,7 +136,7 @@ export interface Character {
 }
 
 export function createCharacter(name: string, avatar: Avatar): Character {
-  return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], armor: 'jerkin', upgrades: { ...startingUpgrades }, scrap: 0, victories: 0, cleared: [], checkpoint: 'guild' }
+  return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, scrap: 0, victories: 0, cleared: [], checkpoint: 'guild' }
 }
 
 export function stats(character: Character, weapon: Weapon = character.equipped) {
@@ -157,7 +167,7 @@ export function xpForLevel(level: number) {
 }
 
 export function enemyExperience(level: number) {
-  return Math.floor(1.38 ** (level - 1))
+  return Math.max(level, Math.floor(1.38 ** (level - 1)))
 }
 
 export function isSkillReachable(learned: readonly Skill[], skill: Skill) {
@@ -175,18 +185,22 @@ export function upgradeWeapon(character: Character): Character {
   return { ...character, scrap: character.scrap - 1, upgrades: { ...character.upgrades, [character.equipped]: 1 } }
 }
 
-export function claimEncounter(character: Character, encounter: Encounter): Character {
+export function claimEncounter(character: Character, encounter: Encounter, loot?: readonly LootItem[]): Character {
   if (character.cleared.includes(encounter.id)) return character
   const enemy = enemies[encounter.enemy]
   let { level, xp } = character
-  if (level < LEVEL_CAP) xp += enemyExperience(enemy.level)
+  if (level < LEVEL_CAP) xp += encounterExperience(encounter)
   while (level < LEVEL_CAP && xp >= xpForLevel(level)) {
     xp -= xpForLevel(level)
     level++
   }
-  const drop = 'drop' in encounter ? encounter.drop : undefined
-  const ownedWeapons = drop && !character.ownedWeapons.includes(drop) ? [...character.ownedWeapons, drop] : character.ownedWeapons
-  return { ...character, level, xp: level === LEVEL_CAP ? 0 : xp, scrap: character.scrap + enemy.scrap, victories: character.victories + 1, checkpoint: 'field', cleared: [...character.cleared, encounter.id], ownedWeapons }
+  const ownedWeapons = new Set(character.ownedWeapons)
+  const ownedArmor = new Set(character.ownedArmor)
+  for (const item of loot ?? rollEncounterLoot(encounter)) {
+    if (item.kind === 'weapon') ownedWeapons.add(item.id)
+    else ownedArmor.add(item.id)
+  }
+  return { ...character, level, xp: level === LEVEL_CAP ? 0 : xp, scrap: character.scrap + enemy.scrap, victories: character.victories + 1, checkpoint: 'field', cleared: [...character.cleared, encounter.id], ownedWeapons: [...ownedWeapons], ownedArmor: [...ownedArmor] }
 }
 
 type EnemyMove = { name: string; damage: number; heavy?: boolean }
@@ -210,32 +224,72 @@ export const enemies = {
     moves: [{ name: 'Spear jab', damage: 5 }, { name: 'Hasty feint', damage: 0 }],
   },
   troll: {
-    id: 'troll', name: 'Moss Troll', place: 'The Ruined Arch', level: 1, health: 40, scrap: 1,
+    id: 'troll', name: 'Moss Troll', place: 'The Ruined Arch', level: 5, health: 48, scrap: 1,
     opening: 'The moss troll lumbers into the clearing.', victory: 'The troll drops its club. The road is clear.',
-    moves: [{ name: 'Heavy swing', damage: 10, heavy: true }, { name: 'Club swipe', damage: 7 }, { name: 'Recover', damage: 0 }],
+    moves: [{ name: 'Heavy swing', damage: 11, heavy: true }, { name: 'Club swipe', damage: 8 }, { name: 'Recover', damage: 0 }],
   },
 } as const satisfies Record<EnemyId, Enemy>
 
+interface EncounterPlacement { id: string; enemy: EnemyId; place: string; x: number; y: number; level: number }
+interface BossReward { xp: number; guaranteed: LootItem; bonus: readonly { chance: number; item: LootItem }[] }
+type EncounterDefinition = EncounterPlacement & { bossReward?: BossReward }
+
 export const northRoad = {
-  name: FIELD_NAME, levelRange: [1, 1] as const,
+  name: FIELD_NAME,
   encounters: [
-    { id: 'gate-ditch', enemy: 'goblin', place: 'Gate Ditch', x: 23, y: 72 },
-    { id: 'willow-bank', enemy: 'goblin', place: 'Willow Bank', x: 31, y: 62 },
-    { id: 'split-stump', enemy: 'goblin', place: 'Split Stump', x: 29, y: 44 },
-    { id: 'hedgerow', enemy: 'goblin', place: 'Hedgerow', x: 42, y: 48 },
-    { id: 'milestone', enemy: 'goblin', place: 'Old Milestone', x: 42, y: 70 },
-    { id: 'low-stones', enemy: 'goblin', place: 'Low Stones', x: 51, y: 59 },
-    { id: 'west-thicket', enemy: 'goblin', place: 'West Thicket', x: 54, y: 42 },
-    { id: 'cart-ruts', enemy: 'goblin', place: 'Cart Ruts', x: 59, y: 71 },
-    { id: 'ash-grove', enemy: 'goblin', place: 'Ash Grove', x: 64, y: 52 },
-    { id: 'stone-wall', enemy: 'goblin', place: 'Broken Wall', x: 70, y: 66 },
-    { id: 'bramble-rise', enemy: 'goblin', place: 'Bramble Rise', x: 75, y: 55 },
-    { id: 'ruined-arch', enemy: 'troll', place: 'The Ruined Arch', x: 81, y: 39, drop: 'club' },
+    { id: 'gate-ditch', enemy: 'goblin', place: 'Gate Ditch', x: 23, y: 72, level: 1 },
+    { id: 'willow-bank', enemy: 'goblin', place: 'Willow Bank', x: 31, y: 62, level: 1 },
+    { id: 'split-stump', enemy: 'goblin', place: 'Split Stump', x: 29, y: 44, level: 1 },
+    { id: 'hedgerow', enemy: 'goblin', place: 'Hedgerow', x: 42, y: 48, level: 1 },
+    { id: 'milestone', enemy: 'goblin', place: 'Old Milestone', x: 42, y: 70, level: 1 },
+    { id: 'low-stones', enemy: 'goblin', place: 'Low Stones', x: 51, y: 59, level: 1 },
+    { id: 'west-thicket', enemy: 'goblin', place: 'West Thicket', x: 54, y: 42, level: 1 },
+    { id: 'cart-ruts', enemy: 'goblin', place: 'Cart Ruts', x: 59, y: 71, level: 1 },
+    { id: 'reed-verge', enemy: 'goblin', place: 'Reed Verge', x: 18, y: 57, level: 1 },
+    { id: 'fallen-log', enemy: 'goblin', place: 'Fallen Log', x: 33, y: 80, level: 1 },
+    { id: 'ash-grove', enemy: 'goblin', place: 'Ash Grove', x: 64, y: 52, level: 2 },
+    { id: 'stone-wall', enemy: 'goblin', place: 'Broken Wall', x: 70, y: 66, level: 2 },
+    { id: 'bramble-rise', enemy: 'goblin', place: 'Bramble Rise', x: 75, y: 55, level: 3 },
+    { id: 'arch-scout', enemy: 'goblin', place: 'Arch Lookout', x: 68, y: 35, level: 3 },
+    { id: 'ruined-arch', enemy: 'troll', place: 'The Ruined Arch', x: 81, y: 39, level: 5, bossReward: {
+      xp: 5, guaranteed: { kind: 'weapon', id: 'club' }, bonus: [
+        { chance: .10, item: { kind: 'weapon', id: 'maul' } },
+        { chance: .30, item: { kind: 'armor', id: 'ironbark' } },
+      ],
+    } },
   ],
-} as const satisfies { name: string; levelRange: readonly [number, number]; encounters: readonly { id: string; enemy: EnemyId; place: string; x: number; y: number; drop?: Weapon }[] }
+} as const satisfies { name: string; encounters: readonly EncounterDefinition[] }
 
 export type Encounter = typeof northRoad.encounters[number]
 export type EncounterId = Encounter['id']
+
+export function recommendedFieldLevels(encounters: readonly EncounterDefinition[]) {
+  const levels = encounters.filter(encounter => !encounter.bossReward).map(encounter => encounter.level)
+  return levels.length ? [Math.min(...levels), Math.max(...levels)] as const : null
+}
+
+export function encounterEnemy(encounter: EncounterDefinition): Enemy {
+  const base: Enemy = enemies[encounter.enemy]
+  const extra = encounter.level - base.level
+  return { ...base, level: encounter.level, health: base.health + 4 * extra,
+    moves: base.moves.map(move => move.damage > 0 ? { ...move, damage: move.damage + extra } : move) }
+}
+
+export function encounterExperience(encounter: EncounterDefinition) {
+  return encounter.bossReward?.xp ?? enemyExperience(encounter.level)
+}
+
+export function rollEncounterLoot(encounter: EncounterDefinition, random = Math.random): LootItem[] {
+  if (!encounter.bossReward) return []
+  const { guaranteed, bonus } = encounter.bossReward
+  const roll = random()
+  let threshold = 0
+  for (const entry of bonus) {
+    threshold += entry.chance
+    if (roll < threshold) return [guaranteed, entry.item]
+  }
+  return [guaranteed]
+}
 
 export function enemyIntent(enemy: Enemy, turn: number) {
   return enemy.moves[(turn - 1) % enemy.moves.length]

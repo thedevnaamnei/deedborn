@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { fieldMap, guildHall, guildmaster, townMap } from './art'
-import { enemies, enemyExperience, northRoad, TOWN_NAME, type Character, type Encounter } from './game'
+import { fieldMap, goblin, guildHall, guildmaster, townMap, troll } from './art'
+import { enemies, encounterExperience, northRoad, recommendedFieldLevels, TOWN_NAME, type Character, type Encounter } from './game'
 
 interface StatusProps {
   busy: boolean
@@ -59,8 +59,8 @@ export function TownMap({ character, busy, error, conflict, notice, onReload, on
 }
 
 export function FieldMap({ character, busy, error, conflict, notice, onReload, onTown, onEncounter, onSaveAndExit, onInventory, onTree }: MapStatusProps & { onTown: () => void; onEncounter: (encounter: Encounter) => void }) {
-  const [minimum, maximum] = northRoad.levelRange
-  const range = minimum === maximum ? `Enemy level ${minimum}` : `Enemy levels ${minimum}–${maximum}`
+  const levels = recommendedFieldLevels(northRoad.encounters)
+  const range = levels ? `Recommended Lv. ${levels[0] === levels[1] ? levels[0] : `${levels[0]}–${levels[1]}`}` : 'Boss encounter'
   const locked = busy || conflict
   const remaining = northRoad.encounters.filter(encounter => !character.cleared.includes(encounter.id))
   return <main className="map-page field-map" style={{ backgroundImage: `url(${fieldMap})` }}>
@@ -69,12 +69,12 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
       <button className="map-marker marker-town" disabled={locked} onClick={onTown}><strong>‹ Ashford</strong><span>Return to town</span></button>
       {remaining.map(encounter => {
         const enemy = enemies[encounter.enemy]
-        const boss = 'drop' in encounter
+        const boss = 'bossReward' in encounter
         return <button key={encounter.id} className={`encounter-pin${boss ? ' boss-pin' : ''}`} disabled={locked} onClick={() => onEncounter(encounter)}
           style={{ '--pin-x': `${encounter.x}%`, '--pin-y': `${encounter.y}%` } as CSSProperties}
-          aria-label={`${enemy.name} at ${encounter.place}${boss ? ', boss' : ''}`}>
-          <span aria-hidden="true" className="pin-seal">{boss ? '✷' : '⚔'}</span>
-          <span className="pin-label"><strong>{boss ? enemy.name : encounter.place}</strong><small>{boss ? 'Boss · ' : ''}Lv. {enemy.level} · {enemyExperience(enemy.level)} XP</small></span>
+          aria-label={`${enemy.name} at ${encounter.place}, level ${encounter.level}${boss ? ', boss' : ''}`}>
+          <span className={`pin-portrait portrait-${enemy.id}`}><img src={enemy.id === 'troll' ? troll : goblin} alt="" draggable={false} /><span aria-hidden="true" className="portrait-level">{encounter.level}</span></span>
+          <span className="pin-label"><strong>{boss ? enemy.name : encounter.place}</strong><small>{boss ? 'Boss · ' : ''}Lv. {encounter.level} · {encounterExperience(encounter)} XP</small></span>
         </button>
       })}
     </div>

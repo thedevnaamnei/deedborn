@@ -1,24 +1,28 @@
-import { armorIds, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, locations, northRoad, skills, startingUpgrades, startingWeapons, weaponIds, xpForLevel, type Character, type Weapon } from './game'
+import { armorIds, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, locations, northRoad, skills, startingArmor, startingUpgrades, startingWeapons, weaponIds, xpForLevel, type Character, type Weapon } from './game'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
 
 export interface SaveRecord {
-  schemaVersion: 3
+  schemaVersion: 4
   revision: number
   savedAt: string
   character: Character
 }
 
-type OldCharacter = Omit<Character, 'ownedWeapons' | 'cleared' | 'upgrades'>
+type OldCharacter = Omit<Character, 'ownedWeapons' | 'ownedArmor' | 'cleared' | 'upgrades'>
 type LegacySave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
   schemaVersion: 1
   character: Omit<OldCharacter, 'armor' | 'checkpoint'> & { checkpoint: 'camp'; upgrades: Record<'sword' | 'spear', 0 | 1> }
 }
 type PreviousSave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
   schemaVersion: 2
-  character: OldCharacter & { upgrades: Record<Exclude<Weapon, 'club'>, 0 | 1> }
+  character: OldCharacter & { upgrades: Record<Exclude<Weapon, 'club' | 'maul'>, 0 | 1> }
+}
+type EncounterSave = Omit<SaveRecord, 'schemaVersion' | 'character'> & {
+  schemaVersion: 3
+  character: Omit<Character, 'ownedArmor' | 'upgrades'> & { upgrades: Record<Exclude<Weapon, 'maul'>, 0 | 1> }
 }
 
 export class SaveConflict extends Error {
@@ -33,20 +37,23 @@ function integerBetween(value: unknown, min: number, max: number): value is numb
 
 function validateSave(value: unknown): SaveRecord | null {
   if (value === undefined) return null
-  const save = value as Partial<SaveRecord | LegacySave | PreviousSave> | null
+  const save = value as Partial<SaveRecord | LegacySave | PreviousSave | EncounterSave> | null
   let character: Character | undefined
   if (save?.schemaVersion === 1 && save.character?.checkpoint === 'camp') {
     const stored = save.character
-    character = { ...stored, armor: 'jerkin', checkpoint: 'town', xp: Math.floor(stored.xp / (40 * stored.level) * xpForLevel(stored.level)), upgrades: { ...startingUpgrades, ...stored.upgrades }, cleared: [], ownedWeapons: [...startingWeapons] }
+    character = { ...stored, armor: 'jerkin', checkpoint: 'town', xp: Math.floor(stored.xp / (40 * stored.level) * xpForLevel(stored.level)), upgrades: { ...startingUpgrades, ...stored.upgrades }, cleared: [], ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor] }
   } else if (save?.schemaVersion === 2 && save.character) {
     const stored = save.character
-    character = { ...stored, upgrades: { ...startingUpgrades, ...stored.upgrades }, cleared: [], ownedWeapons: [...startingWeapons] }
-  } else if (save?.schemaVersion === 3) {
+    character = { ...stored, upgrades: { ...startingUpgrades, ...stored.upgrades }, cleared: [], ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor] }
+  } else if (save?.schemaVersion === 3 && save.character) {
+    const stored = save.character
+    character = { ...stored, upgrades: { ...startingUpgrades, ...stored.upgrades }, ownedArmor: [...startingArmor] }
+  } else if (save?.schemaVersion === 4) {
     character = save.character
   }
   const avatar = character?.avatar
   const max = Number.MAX_SAFE_INTEGER
-  if ((save?.schemaVersion !== 1 && save?.schemaVersion !== 2 && save?.schemaVersion !== 3) || !integerBetween(save.revision, 1, max) || typeof save.savedAt !== 'string'
+  if (!save || !integerBetween(save.revision, 1, max) || typeof save.savedAt !== 'string'
     || !character || typeof character.name !== 'string' || character.name.length < 1 || character.name.length > 24
     || !avatar || (avatar.body !== 'male' && avatar.body !== 'female')
     || !integerBetween(avatar.face, 0, faces.length - 1) || !integerBetween(avatar.hair, 0, hairstyles.length - 1)
@@ -57,13 +64,15 @@ function validateSave(value: unknown): SaveRecord | null {
     || !weaponIds.includes(character.equipped) || !armorIds.includes(character.armor)
     || !Array.isArray(character.ownedWeapons) || !character.ownedWeapons.includes(character.equipped) || new Set(character.ownedWeapons).size !== character.ownedWeapons.length
     || !character.ownedWeapons.every(weapon => weaponIds.includes(weapon))
+    || !Array.isArray(character.ownedArmor) || !character.ownedArmor.includes(character.armor) || new Set(character.ownedArmor).size !== character.ownedArmor.length
+    || !character.ownedArmor.every(armor => armorIds.includes(armor))
     || !Array.isArray(character.cleared) || new Set(character.cleared).size !== character.cleared.length
     || !character.cleared.every(id => northRoad.encounters.some(encounter => encounter.id === id))
     || !weaponIds.every((weapon: Weapon) => integerBetween(character.upgrades?.[weapon], 0, 1))
     || !integerBetween(character.scrap, 0, max) || !integerBetween(character.victories, 0, max) || !Object.prototype.hasOwnProperty.call(locations, character.checkpoint)) {
     throw new Error('The local save could not be read. Check your browser storage and try again.')
   }
-  return { schemaVersion: 3, revision: save.revision, savedAt: save.savedAt, character }
+  return { schemaVersion: 4, revision: save.revision, savedAt: save.savedAt, character }
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -112,7 +121,7 @@ export async function writeSave(character: Character, expectedRevision: number |
         try {
           const current = validateSave(read.result)
           if ((current?.revision ?? null) !== expectedRevision) throw new SaveConflict()
-          saved = { schemaVersion: 3, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
+          saved = { schemaVersion: 4, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
           store.put(saved, slot)
         } catch (error) {
           issue = error

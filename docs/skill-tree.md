@@ -17,7 +17,7 @@ The character starts at **level 1** and receives their first skill point at crea
 
 The full skill tree needs at least **400 unlockable nodes**, each costing one point. At 400 nodes, a capped character can unlock **24.75%** of the tree. The common starting position is free and sits outside the unlockable count. Track active skills, conditional passives, and always-on stat nodes separately when sizing the tree. Give each discipline useful early choices and multiple ways into neighboring disciplines so the point budget supports focused and hybrid builds.
 
-Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each threshold as `round(10 × 1.4^(level − 1))`. The next three costs are 20, 27, and 38 XP. A level cap of 99 means players finish gaining levels when they reach 99. Starter enemies are level 1 and give 1 XP each, so the first level-up takes ten victories. Field maps publish their enemy level ranges, and higher-level monsters have a higher XP reward curve. The [first-demo plan](first-demo.md) describes encounters and leveling in play.
+Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each threshold as `round(10 × 1.4^(level − 1))`. The next three costs are 20, 27, and 38 XP. A level cap of 99 means players finish gaining levels when they reach 99. A level 1 enemy gives 1 XP, so ten such victories earn the first level-up. Stronger regular enemies and bosses award more XP. The [demo plan](first-demo.md) describes encounters and leveling in play.
 
 ## Allocation and combat
 

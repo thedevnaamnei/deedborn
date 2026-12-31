@@ -35,11 +35,11 @@ Everyone starts at the same point. In the demo, drag or zoom the atlas to explor
 
 ## Story and campaign ideas
 
-After naming their character, the player meets the guildmaster in Ashford in a visual-novel-style conversation. Ashford is a safe town with NPCs. The North Road is a field map with level 1 enemies, and selecting an encounter opens the turn-based battle. Later fields and dungeons can have higher enemy level ranges. The range describes the opposition on the map.
+After naming their character, the player meets the guildmaster in Ashford in a visual-novel-style conversation. Ashford is a safe town with NPCs. The North Road is recommended for levels 1–3, based on its regular enemies. Its Moss Troll boss is level 5. Select an enemy portrait to open the turn-based encounter.
 
 The wider campaign can use a half-burned atlas to choose roads. Recovered field manuals, notes, and torn pages can teach techniques. A battle record shows when a move or passive mattered.
 
-Level 1 requires **10 XP**, level 2 requires **14 XP**, and the requirement grows by **40% per level** before rounding to whole XP. Each starter enemy gives 1 XP, so level 2 takes ten wins. Equipment adds its own stats to the character’s base values. The six weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome.
+Level 1 requires **10 XP**, level 2 requires **14 XP**, and the requirement grows by **40% per level** before rounding to whole XP. Ten level 1 victories earn the first level-up. Stronger enemies pay more XP. Equipment adds its own stats to the character’s base values. The six weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome.
 
 *The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. The chapter prototype could test 24 nodes from the full tree, including six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
 
@@ -49,6 +49,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has eleven separate goblin encounters and one Moss Troll boss. A win removes that encounter from the map and saves its loot. The Mosswood Club becomes an equipable weapon in the player’s satchel after the boss fight. [Read the demo plan](docs/first-demo.md).
+The playable demo follows character creation, the guild introduction, Ashford, and the North Road. Players can open Inventory and the Skill Tree from either map. The North Road has fourteen goblin encounters and one Moss Troll boss. A win removes the encounter and saves its rewards. The boss awards 5 XP, drops its Mosswood Club, and rolls for bonus gear. [Read the demo plan](docs/first-demo.md).
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).

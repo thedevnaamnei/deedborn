@@ -517,8 +517,10 @@ img { height: auto; }
 .battle-recap { flex: 1; min-width: 0; margin: 0; line-height: 1.22; font-size: clamp(.78rem, 1.35vw, 1rem); color: #4e3623; }
 .recap-enemy { color: #6b3425; }
 .recap-effect { color: #43522d; }
-.loot-callout { display: flex; align-items: center; gap: .35rem; margin-top: .3rem; }
-.loot-callout .icon { font-size: 1.25rem; }
+.loot-list { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.loot-slip { display: flex; align-items: center; gap: .4rem; padding: .25rem .55rem; border: 1px solid #916b45; border-radius: .42rem .25rem .39rem .27rem; background: var(--grain), #efd4a9; background-blend-mode: multiply; color: var(--ink); }
+.loot-slip:hover { background-color: #d8db9b; }
+.loot-slip .icon { font-size: 1.05rem; }
 .battle-journal { width: min(38rem, calc(100% - 1.5rem)); padding: clamp(.8rem, 3vw, 1.55rem); border: .35rem solid #dbb98d; max-height: calc(100svh - 2.1rem); }
 .battle-journal::backdrop { background: #4934229c; }
 .battle-journal header { display: flex; justify-content: space-between; align-items: start; gap: .55rem; border-bottom: 1px solid #a8794e; padding-bottom: .6rem; }
@@ -606,13 +608,17 @@ img { height: auto; }
 .marker-gate { left: 81%; bottom: 36%; }
 .marker-town { left: 13%; bottom: 26%; }
 .encounter-pin { position: absolute; z-index: 1; left: var(--pin-x); top: var(--pin-y); transform: translate(-50%, -50%); border: 0; background: none; color: #493020; pointer-events: auto; padding: .22rem; text-align: center; }
-.pin-seal { display: grid; place-items: center; width: clamp(2.1rem, 3.8vw, 3.5rem); aspect-ratio: 1; background: var(--grain), #e8c698; background-blend-mode: multiply; border: 2px solid #725038; outline: 2px solid #ffe2b7; border-radius: 46% 42% 48% 36%; box-shadow: .13rem .22rem .24rem #4b352879; font: bold clamp(1rem, 2vw, 1.72rem) Georgia, serif; }
+.pin-portrait { display: block; position: relative; overflow: hidden; margin-inline: auto; width: clamp(2.5rem, 4vw, 3.8rem); aspect-ratio: 1; background: var(--grain), #e2c794; background-blend-mode: multiply; border: 2px solid #6a5136; outline: 2px solid #ffdfad; border-radius: 42% 39% 44% 35%; box-shadow: .13rem .29rem .25rem #4b35288c; }
+.pin-portrait > img { position: absolute; width: 176%; height: auto; max-width: none; left: -22%; top: -12%; pointer-events: none; }
+.portrait-troll > img { width: 204%; left: -59%; top: -42%; }
+.portrait-level { position: absolute; right: .05rem; bottom: .07rem; padding: .17rem .33rem .19rem; border-radius: .27rem; background: #452d1d; color: #fff0cd; font: bold .75rem/1 Georgia, serif; }
 .pin-label { display: none; position: absolute; min-width: max-content; left: 50%; top: 100%; transform: translateX(-50%); padding: .3rem .5rem; background: var(--grain), #ffe7bd; background-blend-mode: multiply; border: 1px solid #9d7451; border-radius: .42rem .24rem .42rem .31rem; box-shadow: 0 .2rem .25rem #4b352871; }
 .pin-label small { display: block; font-size: .78rem; }
 .encounter-pin:hover, .encounter-pin:focus-visible { z-index: 3; }
 .encounter-pin:hover .pin-label, .encounter-pin:focus-visible .pin-label, .boss-pin .pin-label { display: block; }
-.encounter-pin:hover .pin-seal { background-color: #d7d594; }
-.boss-pin .pin-seal { margin-inline: auto; width: clamp(2.55rem, 4.25vw, 4.2rem); background-color: #b96144; color: #fff0ca; }
+.encounter-pin:hover .pin-portrait { outline-color: #fff4c5; background-color: #cfda94; }
+.boss-pin .pin-portrait { width: clamp(3rem, 5vw, 4.7rem); background-color: #c68063; border-color: #873e2b; }
+.boss-pin .portrait-level { background: #703623; }
 
 @media (max-width: 56rem) {
   .creator-layout { grid-template-columns: minmax(11rem, .7fr) minmax(0, 1.4fr); }
@@ -663,7 +669,8 @@ img { height: auto; }
   .encounter-locations { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 30svh; }
   .encounter-locations > .map-marker { grid-column: 1 / -1; }
   .encounter-pin { position: relative; inset: auto; transform: none; display: flex; align-items: center; gap: .42rem; padding: .35rem; background: var(--grain), #efd1a3; background-blend-mode: multiply; border: 1px solid #a97e57; border-radius: .4rem .19rem .4rem .29rem; }
-  .encounter-pin .pin-seal { width: 1.8rem; flex: none; margin: 0; }
+  .encounter-pin .pin-portrait { width: 2.4rem; flex: none; margin: 0; }
+  .encounter-pin .portrait-level { display: none; }
   .encounter-pin .pin-label { position: static; display: block; transform: none; min-width: 0; padding: 0; background: none; border: 0; box-shadow: none; text-align: left; overflow-wrap: anywhere; font-size: .82rem; }
   .encounter-pin .pin-label small { font-size: .69rem; }
   .node-note { bottom: .55rem; right: .7rem; }
