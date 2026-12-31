@@ -4,10 +4,23 @@ Every character starts at the same point in a shared web of learnable skills. A 
 
 Path of Exile is the reference for long-range build planning, paths between specialties, and larger passives that change how a build plays. Deedborn starts everyone at one common node and puts active moves on the same tree as their modifiers. [Grinding Gear Games’ passive tree overview](https://www.pathofexile.com/passive-skill-tree)
 
+## Levels and skill points
+
+The character starts at **level 1** and receives their first skill point at creation. Each level gained grants one more point. The initial level cap is **99**. At the cap, the starting point and the 98 points from leveling give the player **99 points to spend**.
+
+| Character level | Total points awarded | Skills learned if all points are spent |
+| --- | ---: | ---: |
+| 1 | 1 | 1 |
+| 2 | 2 | 2 |
+| 50 | 50 | 50 |
+| 99 | 99 | 99 |
+
+The full skill tree needs at least **400 unlockable active and passive skills**, each costing one point. At 400 nodes, a capped character can learn **24.75%** of the tree. The common starting position is free and sits outside the unlockable count. Each paid node gives a skill or a passive effect, including the nodes used to travel between disciplines. Give each discipline useful early choices and multiple ways into neighboring disciplines so the point budget supports both focused and hybrid builds.
+
 ## Allocation and combat
 
-- Spend one point per node in the prototype. You can take any node connected to one you already own, and follow a connection in either direction. Campaign milestones are the proposed source of points. During testing, let players reassign points freely at camp.
-- **Active skills** add new choices to the battle strip. Start with **Strike**. In the first progression test, let players use every active skill they learn and see how the strip handles growth before deciding whether to limit loadouts.
+- You can spend a point on a node connected to the starting position or to a node you already own. You can follow a connection in either direction. During testing, let players reassign points freely at camp.
+- **Active skills** add new choices to the battle strip. For the prototype, give everyone **Strike** as a basic action so players can spend their first point on a passive and still fight. The 99-point budget covers skills learned from the tree. In the first progression test, let players use every active skill they learn and see how the strip handles growth before deciding whether to limit loadouts.
 - **Small passives** give a clear benefit while you travel toward a bigger effect. **Bridge passives** connect disciplines and reward combining them. **Major passives** can change how you plan a turn, including trade-offs such as giving up early burn damage for stronger later ticks.
 - Put combat conditions in the skill description and report important triggers in the battle log. If a shield counter inflicts Burn, tell the player which passive caused it. If a counter depends on blocking during the preceding enemy phase, show when it is ready.
 
@@ -40,7 +53,7 @@ flowchart LR
 | Hot Rivets | After blocking with Brace, Shield Bash applies Burn on your next turn. |
 | Cinder Edge | A weapon hit against a burning enemy refreshes the existing Burn’s duration. |
 
-The first balance test gives both builds six points and puts them against the same troll.
+The first balance test uses the six-point budget of a level 6 character and puts both builds against the same troll.
 
 - **Shield counter** takes Guard Training, Brace, Shield Drill, Shield Bash, Hot Rivets, and Kindle. Read the club windup, block it, and follow with a bash that weakens the troll’s next attack and starts a burn.
 - **Sustained burn** takes Ember Lore, Kindle, Banked Embers, Cinder Edge, Keen Edge, and Shield Bash. Apply Burn, then keep it going with weapon hits. Use Kindle again when the fight will last long enough for stronger ticks to pay off.

@@ -21,7 +21,9 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 ## Classless progression
 
-One shared skill tree connects weapons, guard, movement, remedies, hexes, and fire. Everyone starts at the same point. Active nodes unlock moves, passive nodes modify them, and bridges between disciplines let players put together combinations like a shield counter that sets the attacker ablaze. Larger passives can change the rules of a build and ask the player to accept a trade-off. [Read the skill tree design draft](docs/skill-tree.md).
+Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. Each point unlocks one active or passive skill in a shared tree with at least **400 unlockable skills**. A fully spent build at level 99 can learn just under a quarter of a 400-node tree.
+
+Everyone starts at the same point. The tree connects weapons, guard, movement, remedies, hexes, and fire. Active nodes unlock moves, passive nodes modify them, and bridges between disciplines let players put together combinations like a shield counter that sets the attacker ablaze. Larger passives can change the rules of a build and ask the player to accept a trade-off. [Read the skill tree design draft](docs/skill-tree.md).
 
 ## Art, animation, and customization
 
@@ -34,7 +36,7 @@ One shared skill tree connects weapons, guard, movement, remedies, hexes, and fi
 
 The opening idea follows a traveler through a fractured kingdom, using a half-burned atlas to choose roads. Short passages preview encounters. Recovered field manuals, notes, and torn pages can teach techniques. After a fight, the battle record shows when a move or passive mattered, and rewards let the player develop their build before the next encounter.
 
-*The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. An initial progression pass could try 24 skill nodes and six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
+*The Road to Ashford* is a candidate first chapter. The draft scope is one fork in the road, three enemy types, and a boss with a readable heavy attack. The chapter prototype could test 24 nodes from the full tree, including six active abilities, with free reassignment at camp during testing. The earlier three-slot loadout is an idea to test alongside a skill picker designed for dozens of choices.
 
 ## Browser build
 
