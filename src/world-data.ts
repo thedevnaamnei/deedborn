@@ -1,11 +1,11 @@
 import type { Character, GearItem, Material } from './game'
 
-export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight'
-export type TownId = 'ashford' | 'greyhaven'
-export type FieldId = 'north-road' | 'briarwood' | 'stonecut' | 'quarry' | 'blackfen' | 'crypt' | 'cinder' | 'vault'
-export type DungeonId = 'quarry' | 'crypt' | 'vault'
+export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight' | 'rimewolf' | 'warden' | 'revenant'
+export type TownId = 'ashford' | 'greyhaven' | 'rimegate'
+export type DungeonId = 'quarry' | 'crypt' | 'vault' | 'spire'
+export type FieldId = 'north-road' | 'briarwood' | 'stonecut' | 'blackfen' | 'cinder' | 'whitepine' | 'glacier' | 'crown' | DungeonId
 export type MapId = TownId | FieldId
-export type Stage = 'clearing' | 'forest' | 'dungeon'
+export type Stage = 'clearing' | 'forest' | 'dungeon' | 'snow'
 export type EnemyMove = { name: string; damage: number; heavy?: boolean }
 
 export interface Enemy {
@@ -25,6 +25,9 @@ export const enemies: Record<EnemyId, Enemy> = {
   stone: { id: 'stone', name: 'Slate Guardian', level: 7, health: 49, opening: 'The slabs of a guardian grind together.', victory: 'The guardian breaks into loose stone.', moves: [{ name: 'Stone fist', damage: 17, heavy: true }, { name: 'Rubble strike', damage: 12 }, { name: 'Gather stone', damage: 0 }] },
   wisp: { id: 'wisp', name: 'Fen Wisp', level: 10, health: 62, opening: 'A cold light floats into your path.', victory: 'The wisp’s light goes out.', moves: [{ name: 'Cold flare', damage: 21, heavy: true }, { name: 'Mist lash', damage: 15 }, { name: 'Fade', damage: 0 }] },
   knight: { id: 'knight', name: 'Ashbound Knight', level: 14, health: 85, opening: 'A hollow suit of armor raises its hammer.', victory: 'The hammer hits the ground with a dull ring.', moves: [{ name: 'Hammerfall', damage: 26, heavy: true }, { name: 'Backswing', damage: 20 }, { name: 'Gather embers', damage: 0 }] },
+  rimewolf: { id: 'rimewolf', name: 'Rime Wolf', level: 21, health: 112, opening: 'A rime wolf breaks cover in the snow.', victory: 'The wolf slumps beside its tracks.', moves: [{ name: 'Raking leap', damage: 34, heavy: true }, { name: 'Icefang bite', damage: 24 }, { name: 'Circle', damage: 0 }] },
+  warden: { id: 'warden', name: 'Ice Warden', level: 25, health: 145, opening: 'The glacier cracks as the warden pulls itself free.', victory: 'The warden collapses into splinters of blue ice.', moves: [{ name: 'Glacier fist', damage: 40, heavy: true }, { name: 'Shard sweep', damage: 29 }, { name: 'Gather shards', damage: 0 }] },
+  revenant: { id: 'revenant', name: 'Storm Revenant', level: 28, health: 156, opening: 'A weathered glaive lowers out of the snowfall.', victory: 'The glaive slips from its owner’s grasp.', moves: [{ name: 'Storm cleave', damage: 43, heavy: true }, { name: 'Glaive thrust', damage: 32 }, { name: 'Gather wind', damage: 0 }] },
 }
 
 export interface MaterialDrop { id: Material; count: number }
@@ -74,9 +77,13 @@ const northEncounters: Encounter[] = [
 
 const positions = [[18, 57], [22, 73], [29, 45], [35, 63], [40, 78], [45, 50], [52, 65], [58, 40], [63, 73], [68, 53], [73, 66], [76, 31]] as const
 
-const dungeonSupplies: Partial<Record<FieldId, readonly Material[]>> = {
+const routeSupplies: Partial<Record<FieldId, readonly Material[]>> = {
   crypt: ['slate'],
   vault: ['resin', 'slate', 'silver', 'glass'],
+  whitepine: ['resin', 'slate', 'silver', 'core'],
+  glacier: ['core', 'resin', 'slate', 'silver'],
+  crown: ['slate', 'core', 'resin', 'silver'],
+  spire: ['glass', 'silver', 'slate', 'resin'],
 }
 
 interface RouteDefinition {
@@ -89,20 +96,21 @@ interface RouteDefinition {
   types: readonly EnemyId[]
   sites: readonly string[]
   material: Material
+  xpFactor?: number
   find?: readonly GearChance[]
   wanderer?: { enemy: EnemyId; place: string; level: number }
   boss?: { name: string; enemy: EnemyId; place: string; level: number; item: GearItem; bonus?: GearChance }
 }
 
-function makeRoute({ id, name, kind, links, range: [low, high], stage, types, sites, material, find, boss, wanderer }: RouteDefinition): Expedition {
+function makeRoute({ id, name, kind, links, range: [low, high], stage, types, sites, material, xpFactor = 1, find, boss, wanderer }: RouteDefinition): Expedition {
   const encounters: Encounter[] = sites.map((place, index) => {
     const [x, y] = positions[index]
-    const supplies = dungeonSupplies[id]
+    const supplies = routeSupplies[id]
     const salvage = supplies?.[index % supplies.length]
     const materials: MaterialDrop[] = [{ id: 'scrap', count: 1 }, { id: material, count: kind === 'dungeon' && index % 3 === 2 ? 2 : 1 }]
     if (salvage) materials.push({ id: salvage, count: 1 })
     return { id: `${id}-${index + 1}`, enemy: types[index % types.length], place, x, y, level: low + Math.round((high - low) * index / (sites.length - 1)),
-      stage, xpFactor: kind === 'dungeon' ? 1.28 : 1, coins: Math.min(12, 2 + Math.floor((low + index) / 4)),
+      stage, xpFactor: xpFactor * (kind === 'dungeon' ? 1.28 : 1), coins: Math.min(12, 2 + Math.floor((low + index) / 4)),
       materials, gear: find }
   })
   if (wanderer) encounters.push({ id: `${id}-wanderer`, ...wanderer, x: 83, y: 43, stage, wanderer: true })
@@ -131,17 +139,38 @@ export const maps: Record<MapId, WorldMap> = {
   crypt: makeRoute({ id: 'crypt', name: 'Sunken Crypt', kind: 'dungeon', links: ['blackfen'], range: [12, 16], stage: 'dungeon', types: ['wisp', 'knight', 'stone'], material: 'silver',
     sites: ['Stone Descent', 'Hall of Niches', 'Sunken Vestry', 'Hollow Aisle', 'Flood Gate', 'Candle Stair', 'Silver Annex', 'Quiet Gallery', 'Old Reliquary', 'Vault Steps', 'Inner Hall', 'Keeper’s Walk'],
     find: [{ chance: .12, item: { kind: 'armor', id: 'silverMail' } }], boss: { name: 'Crypt Keeper', enemy: 'knight', place: 'Silver Reliquary', level: 18, item: { kind: 'weapon', id: 'cryptTome' }, bonus: { chance: .36, item: { kind: 'armor', id: 'silverMail' } } } }),
-  cinder: makeRoute({ id: 'cinder', name: 'Cinder Heights', kind: 'field', links: ['blackfen', 'vault'], range: [14, 20], stage: 'clearing', types: ['knight', 'stone', 'wisp'], material: 'glass',
-    sites: ['Ash Verge', 'Ridge Walk', 'Red Cairn', 'Soot Shelf', 'Wind Gap', 'Cinder Spur', 'Sentry Stones', 'Fissure Edge', 'Old Redoubt', 'Basalt Saddle', 'High Road', 'Smoke Watch'] }),
+  cinder: makeRoute({ id: 'cinder', name: 'Cinder Heights', kind: 'field', links: ['blackfen', 'vault', 'whitepine'], range: [14, 20], stage: 'clearing', types: ['knight', 'stone', 'wisp'], material: 'glass',
+    sites: ['Ash Verge', 'Ridge Walk', 'Red Cairn', 'Soot Shelf', 'Wind Gap', 'Cinder Spur', 'Sentry Stones', 'Fissure Edge', 'Old Redoubt', 'Basalt Saddle', 'High Road', 'Smoke Watch'],
+    wanderer: { enemy: 'rimewolf', place: 'Snowline', level: 22 } }),
   vault: makeRoute({ id: 'vault', name: 'Ember Vault', kind: 'dungeon', links: ['cinder'], range: [17, 20], stage: 'dungeon', types: ['knight', 'stone'], material: 'core',
     sites: ['Iron Threshold', 'Coal Bridge', 'Cinder Hall', 'Bellows Room', 'Dross Ramp', 'Cooling Gallery', 'Furnace Steps', 'Gate Chain', 'Black Grate', 'Inner Works', 'Fire Shelf', 'Vault Antechamber'],
     find: [{ chance: .13, item: { kind: 'armor', id: 'cinderPlate' } }, { chance: .10, item: { kind: 'weapon', id: 'cinderPike' } }], boss: { name: 'Furnace Guardian', enemy: 'knight', place: 'Heart Chamber', level: 22, item: { kind: 'weapon', id: 'furnaceShield' }, bonus: { chance: .30, item: { kind: 'armor', id: 'vaultMantle' } } } }),
+  whitepine: makeRoute({ id: 'whitepine', name: 'Whitepine Reach', kind: 'field', links: ['cinder', 'rimegate'], range: [21, 24], stage: 'snow', types: ['rimewolf', 'knight', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+    sites: ['Snowmelt Bridge', 'Fir Bend', 'White Hollow', 'Timber Track', 'Fallen Pine', 'Cold Brook', 'Hunter’s Switchback', 'Firbank', 'Hush Clearing', 'Lantern Post', 'Drift Edge', 'Gate Slope'],
+    find: [{ chance: .16, item: { kind: 'weapon', id: 'rimeAxe' } }, { chance: .14, item: { kind: 'armor', id: 'winterMail' } }],
+    wanderer: { enemy: 'warden', place: 'Old Ice Cairn', level: 26 } }),
+  rimegate: { kind: 'town', name: 'Rimegate', links: ['whitepine', 'glacier'] },
+  glacier: makeRoute({ id: 'glacier', name: 'Glacier Step', kind: 'field', links: ['rimegate', 'crown', 'spire'], range: [25, 27], stage: 'snow', types: ['warden', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+    sites: ['Blue Bridge', 'Snowglass Bank', 'Ice Lantern', 'Upper Fork', 'Quiet Crevasse', 'Rope Crossing', 'Gleam Shelf', 'Frostwind Bend', 'Wayfarer’s Rest', 'Sky Stair', 'North Face', 'Ice Gate'],
+    find: [{ chance: .16, item: { kind: 'weapon', id: 'glacierStaff' } }, { chance: .14, item: { kind: 'armor', id: 'glacierPlate' } }],
+    wanderer: { enemy: 'revenant', place: 'Veiled Gate', level: 29 } }),
+  crown: makeRoute({ id: 'crown', name: 'Storm Crown', kind: 'field', links: ['glacier'], range: [28, 30], stage: 'snow', types: ['revenant', 'warden', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+    sites: ['Watch Ridge', 'Windbreak', 'The Narrow', 'Broken Beacon', 'Shiver Stones', 'North Stair', 'Cairn Shelf', 'Snow Arch', 'Old Standard', 'Thunder Ledge', 'Summit Walk', 'High Watch'],
+    find: [{ chance: .16, item: { kind: 'weapon', id: 'galeBow' } }, { chance: .14, item: { kind: 'armor', id: 'glacierPlate' } }] }),
+  spire: makeRoute({ id: 'spire', name: 'Hollow Spire', kind: 'dungeon', links: ['glacier'], range: [25, 30], stage: 'dungeon', types: ['warden', 'revenant'], material: 'core', xpFactor: 1.18,
+    sites: ['Ice Threshold', 'Broken Lift', 'Blue Gallery', 'Lantern Shaft', 'North Vault', 'Glass Steps', 'Cold Chapel', 'Frozen Aqueduct', 'Lower Landing', 'Glaive Hall', 'Keep Stair', 'Throne Passage'],
+    find: [{ chance: .16, item: { kind: 'weapon', id: 'galeBow' } }, { chance: .18, item: { kind: 'armor', id: 'glacierPlate' } }],
+    boss: { name: 'Hollow Castellan', enemy: 'revenant', place: 'The Hollow Throne', level: 32, item: { kind: 'weapon', id: 'spireSword' }, bonus: { chance: .30, item: { kind: 'armor', id: 'spireMantle' } } } }),
 }
 
 export const mapIds = Object.keys(maps) as MapId[]
 
 export function isDungeon(id: MapId): id is DungeonId {
   return maps[id].kind === 'dungeon'
+}
+
+export function isTown(id: MapId): id is TownId {
+  return maps[id]?.kind === 'town'
 }
 
 export function dungeonResetRemaining(character: Character, id: DungeonId, now = Date.now()) {
@@ -162,8 +191,8 @@ export function travelToMap(character: Character, destination: MapId, now = Date
     if (visit && dungeonResetRemaining(character, destination, now) > 0) cleared = visit.cleared
     delete dungeons[destination]
   }
-  const isTown = destination === 'ashford' || destination === 'greyhaven'
-  return { ...character, mapId: destination, lastTown: isTown ? destination : character.lastTown, checkpoint: isTown ? 'town' : 'field', cleared, dungeons }
+  const town = isTown(destination)
+  return { ...character, mapId: destination, lastTown: town ? destination : character.lastTown, checkpoint: town ? 'town' : 'field', cleared, dungeons }
 }
 
 export function availableEncounters(map: Expedition, character: Character) {

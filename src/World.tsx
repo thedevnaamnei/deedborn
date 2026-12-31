@@ -49,7 +49,7 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
 
 type TravelProps = { onTravel: (destination: MapId) => void }
 
-export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onTravel, onSaveAndExit, onApothecary }: MapStatusProps & TravelProps & { onGuild: () => void; onApothecary: () => void }) {
+export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onTravel, onSaveAndExit, onStore }: MapStatusProps & TravelProps & { onGuild: () => void; onStore: () => void }) {
   const map = maps[character.mapId]
   const locked = busy || conflict
   return <main className={`map-page town-map town-${character.mapId}`} style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
@@ -57,7 +57,7 @@ export function TownMap({ character, busy, error, conflict, notice, onReload, on
     <div className="map-locations" aria-label="Town locations">
       {character.mapId === 'ashford' && <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>}
       <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and upgrades</span></button>
-      <button className="map-marker marker-apothecary" disabled={locked} onClick={onApothecary}><strong>Apothecary</strong><span>Potions</span></button>
+      <button className="map-marker marker-store" disabled={locked} onClick={onStore}><strong>General Store</strong><span>Buy and sell</span></button>
       {character.mapId === 'ashford' && <button className="map-marker marker-gate" disabled={locked} onClick={() => onTravel('north-road')}><strong>North Gate</strong><span>Travel to North Road ›</span></button>}
     </div>
     {character.mapId !== 'ashford' && <MapLinks character={character} locked={locked} onTravel={onTravel} />}

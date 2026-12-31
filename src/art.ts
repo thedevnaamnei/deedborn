@@ -10,6 +10,15 @@ import wolf from '../assets/wolf.webp'
 import stone from '../assets/stone-guard.webp'
 import wisp from '../assets/fen-wisp.webp'
 import knight from '../assets/ash-knight.webp'
+import whitepine from '../assets/whitepine-map.webp'
+import rimegate from '../assets/rimegate-map.webp'
+import glacier from '../assets/glacier-map.webp'
+import crown from '../assets/crown-map.webp'
+import spire from '../assets/spire-map.webp'
+import snow from '../assets/snow-stage.webp'
+import rimewolf from '../assets/rimewolf.webp'
+import warden from '../assets/ice-warden.webp'
+import revenant from '../assets/storm-revenant.webp'
 import forest from '../assets/forest-stage.webp'
 import dungeon from '../assets/dungeon-stage.webp'
 import type { EnemyId, MapId, Stage } from './world-data'
@@ -32,9 +41,10 @@ export { clearing, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearB
 
 export const mapArt: Record<MapId, string> = {
   ashford: townMap, 'north-road': fieldMap, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
+  whitepine, rimegate, glacier, crown, spire,
 }
-export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight }
-export const battleArt: Record<Stage, string> = { clearing, forest, dungeon }
+export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant }
+export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 

@@ -1,6 +1,6 @@
 # Deedborn playable demo
 
-The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 20. This document records the gameplay rules for this region and future maps.
+The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 30. This document records the gameplay rules for this region and future maps.
 
 ## Screen flow
 
@@ -20,7 +20,7 @@ flowchart TD
     Guild -->|Finish greeting| Town
     Town <-->|Talk to Elowen| Guild
     Town <-->|Visit the outfitter| Outfitter[Inventory and upgrades]
-    Town <-->|Buy potions| Apothecary[Potion vendor]
+    Town <-->|Buy and sell items| Store[General Store]
     Town <-->|Inspect and invest| Atlas[Skill tree atlas]
     Town <-->|Travel through the North Gate| Field
     Field -->|Choose an encounter| Battle[Turn-based battle]
@@ -33,12 +33,12 @@ flowchart TD
 | Character creator | A required character name, male and female body presets, ten faces, ten hairstyles, skin and hair colors, and a live paper standee. Use selectable thumbnails on desktop and touch. |
 | Game loading | Load scene art and restore or initialize a session. A new character arrives at the Guild Hall. A loaded character resumes at their saved checkpoint. |
 | Guild Hall | Guildmaster Elowen welcomes the character by name in a short visual-novel conversation. Portraits stand on a painted hall backdrop, with dialogue on a parchment strip. Returning later lets the player talk to Elowen again. |
-| Ashford | A safe town map with the Guild Hall, Outfitter Brenn, the apothecary, and the North Gate. Health and mana recover faster here. Town NPCs provide places to introduce future quests. |
+| Ashford | A safe town map with the Guild Hall, the outfitter, the general store, and the North Gate. Health and mana recover faster here. Town NPCs provide places to introduce future quests. |
 | North Road | A starter field marked **Recommended Lv. 1–3**. The level on each enemy portrait identifies that encounter’s tier, and the label gives its XP reward. Select a portrait to start the battle. The level 5 Moss Troll from Briarwood appears as a wanderer. |
 | Battle | The full-width stage follows the [approved battle reference](deedborn-battle-reference.png). Click or tap a skill card to select it. Double-click or double-tap that card to act. The Battle Log opens a turn-by-turn parchment journal. |
 | Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
-| Apothecary | Buy recovery or buff potions with coins. Show the amount carried, price, and effect before buying. |
-| Skill Tree | Drag and zoom an inked atlas of 48 interconnected nodes around one common origin. Select a node to read its effect, then invest a point if the path is connected. |
+| General Store | Buy potions, gear, and materials from rotating stock. Sell unwanted items for coins. Show the current stock, carried quantity, price, and time until the next shipment. |
+| Skill Tree | Drag and zoom an inked atlas with 120 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
 
@@ -56,15 +56,20 @@ Exit leaves the browser game session through its menus. Browsers generally restr
 | Sunken Crypt | 12–16 | Crypt Keeper, level 18 |
 | Cinder Heights | 14–20 | |
 | Ember Vault | 17–20 | Furnace Guardian, level 22 |
+| Whitepine Reach | 21–24 | |
+| Rimegate | Safe town | |
+| Glacier Step | 25–27 | |
+| Storm Crown | 28–30 | |
+| Hollow Spire | 25–30 | Hollow Castellan, level 32 |
 
-The main route runs from Ashford through North Road, Briarwood, and Stonecut Pass to Greyhaven, then through Blackfen and Cinder Heights. Old Quarry branches from Stonecut Pass, Sunken Crypt from Blackfen, and Ember Vault from Cinder Heights. Routes work in both directions. Town NPCs provide places to introduce future quests.
+The main route runs from Ashford through North Road, Briarwood, and Stonecut Pass to Greyhaven, then through Blackfen, Cinder Heights, and Whitepine Reach to Rimegate. Glacier Step and Storm Crown continue beyond Rimegate. Old Quarry branches from Stonecut Pass, Sunken Crypt from Blackfen, Ember Vault from Cinder Heights, and Hollow Spire from Glacier Step. Routes work in both directions. Town NPCs provide places to introduce future quests.
 
 - **Recommended range.** Use the lowest and highest regular encounter levels. A player can travel through an area at any level. Above the upper end of the range, the map shows no monsters, including wanderers and dungeon bosses.
 - **Field encounters.** Maps can hold multiple placements of the same enemy type. A standout field encounter is an ordinary enemy from a higher-level area with its usual stats and loot rules. North Road has ten level 1 goblins, two level 2 goblins, two level 3 goblins, and a level 5 Moss Troll from Briarwood. Victories clear encounters for the visit. Leaving and re-entering repopulates the field while the player is in range.
 - **Dungeons.** Each has one true boss, the highest-level enemy on the map. Bosses award extra XP and coins, guaranteed gear, extra materials, and chance-based bonus loot. Regular dungeon encounters also yield upgrade materials and can drop gear.
 - **Dungeon reset.** Leaving a partly or fully cleared dungeon starts an 18-minute reset timer. Returning sooner restores only uncleared encounters. Leaving again starts a new period away. After 18 minutes away, the entire dungeon repopulates on entry if the player is in range. The timer and cleared encounters survive saving and reloading. Returning from combat or opening another screen counts as the same visit.
-- **XP.** Each level requires 40% more XP before rounding. Use `round(10 × 1.4^(level − 1))` for the threshold. The first five thresholds are 10, 14, 20, 27, and 38. Ten level 1 victories at 1 XP each earn level 2. Regular XP is the greater of the enemy level and `floor(1.38^(enemy level − 1))`. Dungeon encounters award 28% more before rounding. Dungeon bosses award three times the regular XP for their level.
-- **Classless allocation.** The tree has 48 demo nodes. Start at level 1 with one point and earn one per level through the initial cap of 99. Active moves, conditional passives, and always-on stat nodes cost one point each. The full game targets at least 400 unlockable nodes. [Skill tree design](skill-tree.md)
+- **XP.** Each level requires 40% more XP before rounding. Use `round(10 × 1.4^(level − 1))` for the threshold. The first five thresholds are 10, 14, 20, 27, and 38. Ten level 1 victories at 1 XP each earn level 2. Regular XP is the greater of the enemy level and `floor(1.38^(enemy level − 1))`. The new region’s regular encounters earn an additional 18%, and regular dungeon encounters apply the existing 28% bonus. Dungeon bosses award three times the base regular XP for their level.
+- **Classless allocation.** Start at level 1 with one point and earn one per level through the initial cap of 99. Offer at least four unlockable nodes per point at the highest level supported by the content. The level-30 demo has 120 unlockable nodes plus the free origin. Active moves, conditional passives, and always-on stat nodes cost one point each. The full game targets at least 400 unlockable nodes. [Skill tree design](skill-tree.md)
 
 ## Equipment and character stats
 
@@ -81,7 +86,7 @@ Health, mana, attack power, armor, critical chance, and critical damage come fro
 
 Upgrade owned gear one rank at a time at either town outfitter. Each weapon rank adds 2 Attack Power, and each armor rank adds 1 Armor. The three dungeons introduce Quarry Slate, Crypt Silver, and Vault Core. Cinder Heights supplies Ember Glass. Later dungeons can supply earlier materials after the player outlevels their original maps.
 
-Victory loot goes straight to the satchel. Selecting a drop in the results opens it in Inventory. Repeat gear drops open the owned item. Mosswood Club, Ironbark Coat, and Knotwood Maul can drop from any Moss Troll at 38%, 18%, and 8% respectively. The Quarry Colossus guarantees Slate Cleaver, the Crypt Keeper guarantees Cryptbound Tome, and the Furnace Guardian guarantees Furnace Oath.
+Victory loot goes straight to the satchel. Selecting a drop in the results opens it in Inventory. Each repeat gear drop adds an unupgraded spare copy of that item to the satchel. Mosswood Club, Ironbark Coat, and Knotwood Maul can drop from any Moss Troll at 38%, 18%, and 8% respectively. The Quarry Colossus guarantees Slate Cleaver, the Crypt Keeper guarantees Cryptbound Tome, and the Furnace Guardian guarantees Furnace Oath. Whitepine Reach, Glacier Step, and Storm Crown can drop Legendary gear. The Hollow Castellan guarantees Oath of the Spire and has a 30% chance to drop Mantle of the Castellan.
 
 ## Recovery, potions, and coins
 
@@ -91,18 +96,26 @@ Health and mana carry between encounters. Outside combat, recover 1 HP per 20 se
 | --- | ---: | ---: | ---: | --- |
 | Diluted | 8 | 4 | 2 coins | Ashford |
 | Low | 12 | 6 | 3 coins | Ashford |
-| Mid | 18 | 9 | 5 coins | Ashford or Greyhaven |
-| High | 28 | 14 | 8 coins | Greyhaven |
-| Superior | 44 | 22 | 13 coins | Greyhaven |
+| Mid | 18 | 9 | 5 coins | All towns |
+| High | 28 | 14 | 8 coins | Greyhaven or Rimegate |
+| Superior | 44 | 22 | 13 coins | Greyhaven or Rimegate |
 | Perfect | Full | Full | | Dungeon bosses |
 
-A dungeon boss has a 0.5% chance to drop Perfect HP and a 0.5% chance to drop Perfect Mana, with at most one Perfect potion per victory. Drink recovery potions from the satchel or use them in battle as a turn. Both vendors sell Ironhide Draught and Battle Draught for 4 coins. They grant 3 armor for three enemy turns or 3 attack power for the next three player turns, respectively. Another dose refreshes the duration.
+A dungeon boss has a 0.5% chance to drop Perfect HP and a 0.5% chance to drop Perfect Mana, with at most one Perfect potion per victory. Drink recovery potions from the satchel or use them in battle as a turn. Town stores can stock Ironhide Draught and Battle Draught for 4 coins. They grant 3 armor for three enemy turns or 3 attack power for the next three player turns, respectively. Another dose refreshes the duration.
 
 Start with four coins and one Diluted potion of each type. Monsters pay a small amount of coins by level and encounter settings. Save coins, XP, items, and cleared state together when a player wins.
 
+## General stores
+
+Every town has a general store with Buy and Sell tabs. Each store rotates its selection on half-hour boundaries and restocks the new shipment. The current window uses the browser clock and is stable across visits and reloads. Purchases reduce the town’s available quantity until the next shipment. Essential recovery potions remain in each store’s assortment and replenish with its shipment.
+
+Quantities vary within ranges, with less stock as rarity increases. Each stocked weapon or armor piece comes as a single copy. Diluted recovery potions come in shipments of 10–12 per item, Low in 7–9, Mid in 5–6, High in 3–4, and Superior in 1–2. Materials range from 13–15 Iron Scrap to 1–2 Vault Cores. Perfect potions come from dungeon bosses.
+
+Sell gear, potions, and materials one unit at a time. Gear sales take an unupgraded spare first. Selling the last copy requires unequipping it. Most items sell for half their retail value rounded down, with a minimum of one coin. An upgraded primary gear copy adds two coins per rank to its sale value. A Perfect potion sells for 25 coins.
+
 ## Browser saves
 
-Keep one IndexedDB slot. Schema 6 stores the current map, last town, dungeon records and departure times, and expanded item and material counts alongside the avatar, name, level, XP, skill choices, equipment, health, mana, and coins. Previous saves map their checkpoint to Ashford or North Road and retain items, upgrades, and existing potion counts.
+Keep one IndexedDB slot. Schema 7 adds spare gear counts, purchases in the current stock window per town, and upgrade ranks for new gear. Schema 6 saves retain their location, allocations, gear, and dungeon progress. Earlier saves retain their items, upgrades, and potion counts when restored to Ashford or North Road.
 
 Save resource changes after each resolved turn. A reload during combat resumes the map with the player’s last committed resources. Selecting the encounter again starts a new fight. **Save and Exit** waits for storage to finish, and replacing an occupied slot requires confirmation.
 
@@ -112,9 +125,9 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 2. Win ten level 1 encounters to reach level 2. Confirm a portrait stays gone within a field visit and returns after leaving and re-entering.
 3. Inspect the North Road troll as a wanderer with regular enemy rewards. An overleveled character can still cross North Road with all encounters suppressed.
 4. In a dungeon, clear a regular encounter and leave. Re-enter before the reset and verify the cleared enemy stays gone. Leave again and re-enter after 18 minutes to verify the full roster returns. Check the same behavior after reloading.
-5. Verify weapon and armor modifiers, upgrade costs, material drops, both vendors’ potion grades, and the higher rewards for true bosses.
+5. Buy a stocked item, reload to verify the remaining stock, and check a fresh shipment after the next half-hour boundary. Sell a duplicate of an equipped item and verify the equipped copy and its upgrade rank are intact.
 6. Pan and zoom the atlas, allocate from the origin and across branches, and check the effects in battle or on the character sheet.
-7. Follow the region into the level 17–20 range and verify that character progression still uses the level-99 rules.
+7. Follow the route past Cinder Heights to Rimegate. Verify field coverage through level 30, level-appropriate gear and materials, and the Hollow Castellan’s reward. A level-30 player can unlock 30 of the 120 nodes.
 
 ## Next milestone
 

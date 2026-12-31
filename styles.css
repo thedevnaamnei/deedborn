@@ -98,8 +98,8 @@ img { height: auto; }
   background: var(--grain), #ffedc6;
   background-blend-mode: multiply;
 }
-.title-sheet .eyebrow, .menu-sheet .eyebrow { color: #705038; }
-.title-sheet h1, .menu-sheet h1 { font-size: clamp(3.2rem, 11vw, 7rem); letter-spacing: -.076em; line-height: 1; text-shadow: 0 2px #ba925847; }
+.title-sheet, .menu-sheet { container-type: inline-size; }
+.title-sheet h1, .menu-sheet h1 { font-size: min(20cqi, 7rem); letter-spacing: -.076em; line-height: 1; text-shadow: 0 2px #ba925847; }
 .title-copy { color: var(--ink-soft); font-size: clamp(1rem, 2.2vw, 1.3rem); margin: .65rem 0 1.65rem; }
 .title-enter { min-width: 9rem; min-height: 3.08rem; font-size: 1rem; }
 .title-footer {
@@ -113,7 +113,7 @@ img { height: auto; }
 }
 .title-footer > * { background: var(--grain), var(--paper); background-blend-mode: multiply; padding: .35rem .55rem; clip-path: var(--cut-paper); text-underline-offset: .22rem; }
 .menu-sheet, .travel-card { width: min(100%, 25rem); text-align: center; padding: clamp(1.3rem, 5vw, 2.6rem); }
-.menu-sheet h1 { font-size: clamp(3rem, 9vw, 4.85rem); margin: .45rem 0 1.5rem; }
+.menu-sheet h1 { font-size: min(20cqi, 4.85rem); margin: .45rem 0 1.5rem; }
 .menu-actions { display: grid; gap: .65rem; }
 .menu-actions > .button:not(.menu-exit) { justify-content: space-between; padding-inline: 1.1rem; }
 .menu-exit { margin-top: .35rem; }
@@ -268,17 +268,18 @@ img { height: auto; }
 .recovery-values > div { display: grid; gap: .17rem; }
 .recovery-meters > small { display: block; font-size: .67rem; color: var(--ink-soft); line-height: 1.3; margin-top: .31rem; }
 .character-summary .recovery-meters { padding-inline: 0; margin-top: .38rem; }
-.apothecary-shelf { border-width: .35rem; padding: clamp(.85rem, 2.5vw, 1.7rem); }
-.apothecary-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .45rem 1rem; border-bottom: 1px solid #b99469; padding-bottom: .65rem; }
-.apothecary-heading h2 { margin: .15rem 0 .25rem; font-size: clamp(1.45rem, 3vw, 2.25rem); }
-.apothecary-heading p, .shop-potion p, .shop-potion small { color: var(--ink-soft); }
-.apothecary-wallet { min-width: min(14.5rem, 100%); }
+.store-shelf { border-width: .35rem; padding: clamp(.85rem, 2.5vw, 1.7rem); }
+.store-heading { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .45rem 1rem; border-bottom: 1px solid #b99469; padding-bottom: .65rem; }
+.store-heading h2 { margin: .15rem 0 .25rem; font-size: clamp(1.45rem, 3vw, 2.25rem); }
+.store-heading p, .shop-item p, .shop-item small { color: var(--ink-soft); }
+.store-tabs { display: flex; gap: .5rem; margin-block: .75rem .4rem; }
+.store-wallet { min-width: min(14.5rem, 100%); }
 .shop-stock { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; list-style: none; padding: 0; margin: 0; }
-.shop-potion { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .68rem; border: 1px solid #ac875e; border-radius: .4rem .22rem .34rem .25rem; background: var(--grain), #f0d7ac; background-blend-mode: multiply; }
-.shop-potion h3 { font-size: 1.05rem; }
-.shop-potion p { font-size: .88rem; margin: .2rem 0; }
-.shop-potion small { font: 700 .68rem var(--ui); }
-.shop-potion .button { padding-inline: .52rem; font-size: .87rem; }
+.shop-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .55rem; padding: .68rem; border: 1px solid #ac875e; border-radius: .4rem .22rem .34rem .25rem; background: var(--grain), #f0d7ac; background-blend-mode: multiply; }
+.shop-item h3 { font-size: 1.05rem; }
+.shop-item p { font-size: .88rem; margin: .2rem 0; }
+.shop-item small { font: 700 .68rem var(--ui); }
+.shop-item .button { padding-inline: .52rem; font-size: .87rem; }
 
 .tree-screen { position: relative; height: 100svh; min-height: 29rem; user-select: none; overflow: hidden; background: var(--grain), #d8b180; background-blend-mode: multiply; }
 .tree-viewport {
@@ -656,8 +657,8 @@ img { height: auto; }
   .portrait-panel { min-height: 29rem; }
   .inventory-folio { grid-template-columns: minmax(11rem, .7fr) minmax(0, 1.6fr); }
   .satchel-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shop-potion { grid-template-columns: auto minmax(0, 1fr); }
-  .shop-potion .button { grid-column: 2; justify-self: start; }
+  .shop-item { grid-template-columns: auto minmax(0, 1fr); }
+  .shop-item .button { grid-column: 2; justify-self: start; }
 }
 
 @media (max-width: 43rem) {
@@ -747,10 +748,10 @@ img { height: auto; }
 }
 .map-route small { display: block; margin-top: .15rem; }
 .map-route:hover { background-color: #e2dfa4; }
-.portrait-wolf > img { width: 220%; left: -13%; top: -12%; }
-.portrait-stone > img { width: 192%; left: -44%; top: -8%; }
+.portrait-wolf > img, .portrait-rimewolf > img { width: 220%; left: -13%; top: -12%; }
+.portrait-stone > img, .portrait-warden > img { width: 192%; left: -44%; top: -8%; }
 .portrait-wisp > img { width: 160%; left: -27%; top: -7%; }
-.portrait-knight > img { width: 170%; left: -27%; top: -9%; }
+.portrait-knight > img, .portrait-revenant > img { width: 170%; left: -27%; top: -9%; }
 .quality-uncommon { color: #3c5f2f; }
 .quality-rare { color: #284e79; }
 .quality-mythical { color: #653e79; }
@@ -763,4 +764,6 @@ img { height: auto; }
 @media (min-width: 43.01rem) {
   .town-greyhaven .marker-outfitter { left: 16%; bottom: 33%; }
   .town-greyhaven .marker-apothecary { left: 30%; bottom: 50%; }
+  .town-rimegate .marker-outfitter { left: 56%; bottom: 44%; }
+  .town-rimegate .marker-apothecary { left: 29%; bottom: 39%; }
 }

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { Battle } from './Battle'
-import { Apothecary } from './Apothecary'
+import { GeneralStore } from './GeneralStore'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, loadGameArt, loadImage, mapArt } from './art'
-import { ashfordApothecary, carryVitals, claimEncounter, greyhavenApothecary, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
-import { availableEncounters, maps, travelToMap, type Encounter, type MapId } from './world-data'
+import { carryVitals, claimEncounter, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
-type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'apothecary' | Checkpoint
+type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
 
 function minimumLoadTime() {
@@ -144,7 +144,6 @@ export function App() {
 
   if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
     <section className="title-sheet">
-      <p className="eyebrow">The Road to Ashford</p>
       <h1>Deedborn</h1>
       <p className="title-copy">A turn-based medieval RPG</p>
       <button className="button primary title-enter" onClick={enterMenu}>Enter <span aria-hidden="true">›</span></button>
@@ -159,7 +158,6 @@ export function App() {
 
   if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#59443525, #4d35263b), url(${clearing})` }}>
     <section className="menu-sheet paper">
-      <p className="eyebrow">The Road to Ashford</p>
       <h1>Deedborn</h1>
       <div className="menu-actions">
         <button className="button primary" onClick={() => save ? setConfirmNew(true) : setScreen('creator')}>New Game <span aria-hidden="true">›</span></button>
@@ -181,10 +179,10 @@ export function App() {
 
   if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onApothecary={() => setScreen('apothecary')} />
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onStore={() => { setNotice(''); setScreen('store') }} />
 
-  if (screen === 'apothecary') return <Apothecary character={save.character} vendor={save.character.mapId === 'greyhaven' ? greyhavenApothecary : ashfordApothecary} busy={saving} notice={notice} error={error} conflict={conflict}
-    onBuy={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory({ kind: 'potion', id: 'smallHealth' })} onReload={enterMenu} />
+  if (screen === 'store' && isTown(save.character.mapId)) return <GeneralStore character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error} conflict={conflict}
+    onTrade={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory()} onReload={enterMenu} />
 
   if (screen === 'field') return <FieldMap {...mapStatus} onTravel={travel} onEncounter={encounter => {
     const map = maps[save.character.mapId]

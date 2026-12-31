@@ -1,18 +1,19 @@
 import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
-import { isDungeon, mapIds, maps, type MapId } from './world-data'
+import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
+const schemaVersion = 7
 
 export interface SaveRecord {
-  schemaVersion: 6
+  schemaVersion: typeof schemaVersion
   revision: number
   savedAt: string
   character: Character
 }
 
-type OldCharacter = Omit<Character, 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons'> & {
+type OldCharacter = Omit<Character, 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores'> & {
   checkpoint: Character['checkpoint'] | 'camp'
   scrap: number
 }
@@ -26,6 +27,9 @@ function migrate(stored: OldCharacter, version: number): Character {
     mapId: checkpoint === 'field' ? 'north-road' : 'ashford',
     lastTown: 'ashford',
     dungeons: {},
+    spareWeapons: {},
+    spareArmor: {},
+    stores: {},
     armor: version === 1 ? 'jerkin' : stored.armor,
     ownedWeapons: version < 3 ? [...startingWeapons] : stored.ownedWeapons,
     ownedArmor: version < 4 ? [...startingArmor] : stored.ownedArmor,
@@ -44,6 +48,17 @@ function migrate(stored: OldCharacter, version: number): Character {
   return character
 }
 
+function addGearRanks(character: Character): Character {
+  return {
+    ...character,
+    upgrades: { ...startingUpgrades, ...character.upgrades },
+    armorUpgrades: { ...startingArmorUpgrades, ...character.armorUpgrades },
+    spareWeapons: {},
+    spareArmor: {},
+    stores: {},
+  }
+}
+
 export class SaveConflict extends Error {
   constructor() {
     super('This save changed in another tab. Return to the menu and load the latest save.')
@@ -57,9 +72,12 @@ function integerBetween(value: unknown, min: number, max: number): value is numb
 function validateSave(value: unknown): SaveRecord | null {
   if (value === undefined) return null
   const save = value as { schemaVersion: number; revision: number; savedAt: string; character?: Character | OldCharacter } | null
-  const character = save?.character && integerBetween(save.schemaVersion, 1, 6)
-    ? save.schemaVersion === 6 ? save.character as Character : migrate(save.character as OldCharacter, save.schemaVersion)
-    : undefined
+  let character: Character | undefined
+  if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion)) {
+    if (save.schemaVersion === schemaVersion) character = save.character as Character
+    else if (save.schemaVersion === 6) character = addGearRanks(save.character as Character)
+    else character = migrate(save.character as OldCharacter, save.schemaVersion)
+  }
   const avatar = character?.avatar
   const max = Number.MAX_SAFE_INTEGER
   if (!save || !integerBetween(save.revision, 1, max) || typeof save.savedAt !== 'string'
@@ -75,12 +93,17 @@ function validateSave(value: unknown): SaveRecord | null {
     || !character.ownedWeapons.every(weapon => weaponIds.includes(weapon))
     || !Array.isArray(character.ownedArmor) || !character.ownedArmor.includes(character.armor) || new Set(character.ownedArmor).size !== character.ownedArmor.length
     || !character.ownedArmor.every(armor => armorIds.includes(armor))
-    || !mapIds.includes(character.mapId) || (character.lastTown !== 'ashford' && character.lastTown !== 'greyhaven')
+    || !validSpares(character.spareWeapons, weaponIds, character.ownedWeapons)
+    || !validSpares(character.spareArmor, armorIds, character.ownedArmor)
+    || !mapIds.includes(character.mapId) || !isTown(character.lastTown)
     || !['guild', 'town', 'field'].includes(character.checkpoint)
     || (maps[character.mapId].kind === 'town') !== (character.checkpoint !== 'field')
     || !validClears(character.mapId, character.cleared)
     || !character.dungeons || Object.entries(character.dungeons).some(([id, visit]) =>
       !mapIds.includes(id as MapId) || !isDungeon(id as MapId) || !visit || !integerBetween(visit.departedAt, 0, max) || !validClears(id as MapId, visit.cleared))
+    || !character.stores || Object.entries(character.stores).some(([id, visit]) =>
+      !isTown(id as MapId) || !visit || !integerBetween(visit.window, 0, max) || !visit.bought
+      || Object.values(visit.bought).some(quantity => !integerBetween(quantity, 1, max)))
     || !weaponIds.every(id => integerBetween(character.upgrades?.[id], 0, qualities[weapons[id].quality].cap))
     || !armorIds.every(id => integerBetween(character.armorUpgrades?.[id], 0, qualities[armors[id].quality].cap))
     || !materialIds.every(id => integerBetween(character.materials?.[id], 0, max))
@@ -90,13 +113,18 @@ function validateSave(value: unknown): SaveRecord | null {
     || !Number.isFinite(character.vitals.mana) || character.vitals.mana < 0) {
     throw new Error('The local save could not be read. Check your browser storage and try again.')
   }
-  return { schemaVersion: 6, revision: save.revision, savedAt: save.savedAt, character }
+  return { schemaVersion, revision: save.revision, savedAt: save.savedAt, character }
 }
 
 function validClears(id: MapId, cleared: unknown) {
   const map = maps[id]
   return Array.isArray(cleared) && new Set(cleared).size === cleared.length
     && cleared.every(key => map.kind !== 'town' && map.encounters.some(encounter => encounter.id === key))
+}
+
+function validSpares<Id extends string>(counts: Partial<Record<Id, number>>, ids: readonly Id[], owned: readonly Id[]) {
+  return Boolean(counts) && Object.entries(counts).every(([id, quantity]) =>
+    ids.includes(id as Id) && integerBetween(quantity, 0, Number.MAX_SAFE_INTEGER) && (quantity === 0 || owned.includes(id as Id)))
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -145,7 +173,7 @@ export async function writeSave(character: Character, expectedRevision: number |
         try {
           const current = validateSave(read.result)
           if ((current?.revision ?? null) !== expectedRevision) throw new SaveConflict()
-          saved = { schemaVersion: 6, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
+          saved = { schemaVersion, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
           store.put(saved, slot)
         } catch (error) {
           issue = error

@@ -1,4 +1,5 @@
 import { encounterCoins, encounterExperience, encounterMaterials, type Encounter, type EncounterId, type DungeonId, type DungeonVisit, type MapId, type TownId, type Enemy } from './world-data'
+import type { StoreVisit } from './store'
 
 export const LEVEL_CAP = 99
 
@@ -63,6 +64,10 @@ export const weapons = {
   cryptTome: { name: 'Cryptbound Tome', icon: 'tome', style: 'tome', quality: 'mythical', stats: { power: 21, mana: 14, critChance: 8 }, description: 'Silver clasps bind the leaves of the crypt keeper’s book.', spell: { name: 'Grave Light', cost: 5, bonus: 15 } },
   cinderPike: { name: 'Cinder Pike', icon: 'spear', style: 'spear', quality: 'legendary', stats: { power: 29, critChance: 12, critDamage: 35 }, description: 'A tempered spear carried by the ridge captain.' },
   furnaceShield: { name: 'Furnace Oath', icon: 'sword', style: 'sword', quality: 'unique', stats: { power: 34, armor: 7, mana: 7, critChance: 10 }, description: 'The Furnace Guardian’s sword and shield.' },
+  rimeAxe: { name: 'Rimeforged Axe', icon: 'axe', style: 'axe', quality: 'legendary', stats: { power: 39, critChance: 12, critDamage: 35 }, description: 'A broad woodcutter’s blade edged with glacier steel.' },
+  glacierStaff: { name: 'Glacier Staff', icon: 'staff', style: 'staff', quality: 'legendary', stats: { power: 42, mana: 14 }, description: 'The blue stone at its tip draws the chill from the air.', spell: { name: 'Frost Lance', cost: 5, bonus: 16 } },
+  galeBow: { name: 'Galebend Bow', icon: 'bow', style: 'bow', quality: 'legendary', stats: { power: 48, critChance: 22 }, description: 'A lamination of whitepine and weathered horn.' },
+  spireSword: { name: 'Oath of the Spire', icon: 'sword', style: 'sword', quality: 'unique', stats: { power: 53, armor: 11, critChance: 14 }, description: 'The Hollow Castellan’s sword and shield.' },
 } as const satisfies Record<string, WeaponDefinition>
 
 export type Weapon = keyof typeof weapons
@@ -78,6 +83,9 @@ export const armors = {
   silverMail: { name: 'Silverglass Hauberk', quality: 'mythical', stats: { health: 16, armor: 6, mana: 6 }, description: 'Engraved mail from the sunken crypt.' },
   cinderPlate: { name: 'Cinderplate', quality: 'legendary', stats: { health: 24, armor: 9 }, description: 'Iron plates tempered on the ridge.' },
   vaultMantle: { name: 'Heart of the Vault', quality: 'unique', stats: { health: 30, armor: 11, mana: 8 }, description: 'A mantle built around the guardian’s furnace core.' },
+  winterMail: { name: 'Whitepine Mail', quality: 'legendary', stats: { health: 32, armor: 13 }, description: 'Heavy winter wool under overlapping rings.' },
+  glacierPlate: { name: 'Glacier Plate', quality: 'legendary', stats: { health: 38, armor: 15 }, description: 'Ice-blue steel fitted over a padded liner.' },
+  spireMantle: { name: 'Mantle of the Castellan', quality: 'unique', stats: { health: 43, armor: 19, mana: 8 }, description: 'The mantle of the last keeper of Hollow Spire.' },
 } as const satisfies Record<string, { name: string; quality: Quality; stats: Partial<Stats>; description: string }>
 
 export type Armor = keyof typeof armors
@@ -121,14 +129,6 @@ export type Potion = keyof typeof potions
 export const potionIds = Object.keys(potions) as Potion[]
 export const startingPotions = Object.fromEntries(potionIds.map(id => [id, id === 'smallHealth' || id === 'smallMana' ? 1 : 0])) as Record<Potion, number>
 export const STARTING_COINS = 4
-
-export interface PotionVendor { name: string; greeting: string; stock: readonly Potion[] }
-export const ashfordApothecary: PotionVendor = {
-  name: 'Apothecary Tansy', greeting: '“Mend up before the next fight. The little bottles are enough to start.”', stock: ['smallHealth', 'lowHealth', 'largeHealth', 'smallMana', 'lowMana', 'largeMana', 'ironhideTonic', 'battleTonic'],
-}
-export const greyhavenApothecary: PotionVendor = {
-  name: 'Apothecary Sorrel', greeting: '“The fen takes its toll. Pick a bottle before you leave.”', stock: ['largeHealth', 'highHealth', 'superiorHealth', 'largeMana', 'highMana', 'superiorMana', 'ironhideTonic', 'battleTonic'],
-}
 
 export type InventoryItem = LootItem | { kind: 'material'; id: Material }
 
@@ -197,6 +197,78 @@ export const skills = {
   cutThrough: { name: 'Cut Through', type: 'Stat', description: '+20 percentage points to critical damage', stats: { critDamage: 20 } },
   hunterStep: { name: 'Hunter’s Step', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
   finisher: { name: 'Finisher', type: 'Stat', description: '+25 percentage points to critical damage', stats: { critDamage: 25 } },
+  rivetMail: { name: 'Rivet Mail', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  shieldRim: { name: 'Shield Rim', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  bastion: { name: 'Bastion', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  oathplate: { name: 'Oathplate', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  flankWard: { name: 'Flank Ward', type: 'Stat', description: '+7 Max Health', stats: { health: 7 } },
+  keepWatch: { name: 'Keep Watch', type: 'Passive', description: 'Reduce the first unblocked heavy attack by 2 damage. Stacks with Guard Training.' },
+  highWall: { name: 'High Wall', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  oakFrame: { name: 'Oak Frame', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  stoutRings: { name: 'Stout Rings', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  redoubt: { name: 'Redoubt', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  stoneFrame: { name: 'Stone Frame', type: 'Stat', description: '+10 Max Health', stats: { health: 10 } },
+  standReady: { name: 'Stand Ready', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  keeperPlate: { name: 'Keeper Plate', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  watchtower: { name: 'Watchtower', type: 'Stat', description: '+11 Max Health', stats: { health: 11 } },
+  whetstone: { name: 'Whetstone', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  duelist: { name: 'Duelist', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  measuredBlow: { name: 'Measured Blow', type: 'Passive', description: 'Critical hits with Strike deal 3 extra damage.' },
+  executionersEdge: { name: 'Executioner’s Edge', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  edgeBinding: { name: 'Edge Binding', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  fullSwing: { name: 'Full Swing', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  temperedSteel: { name: 'Tempered Steel', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  weaponGrip: { name: 'Weapon Grip', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  steelPoint: { name: 'Steel Point', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  grindingStone: { name: 'Grinding Stone', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  deepCut: { name: 'Deep Cut', type: 'Stat', description: '+16 percentage points to critical damage', stats: { critDamage: 16 } },
+  bladeMark: { name: 'Blade Mark', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  keenBite: { name: 'Keen Bite', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  cleavingEdge: { name: 'Cleaving Edge', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  masterStroke: { name: 'Master Stroke', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  herbalist: { name: 'Herbalist', type: 'Stat', description: '+7 Max Health', stats: { health: 7 } },
+  cleanBandage: { name: 'Clean Bandage', type: 'Stat', description: '+8 Max Health', stats: { health: 8 } },
+  heartyMeal: { name: 'Hearty Meal', type: 'Stat', description: '+8 Max Health', stats: { health: 8 } },
+  springWater: { name: 'Spring Water', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  fieldRemedy: { name: 'Field Remedy', type: 'Passive', description: 'Mend restores 3 extra Health when you are at or below half Health.' },
+  harvest: { name: 'Harvest', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  restfulCamp: { name: 'Restful Camp', type: 'Stat', description: '+8 Max Health', stats: { health: 8 } },
+  hearthMeal: { name: 'Hearth Meal', type: 'Stat', description: '+8 Max Health', stats: { health: 8 } },
+  apothecaryLore: { name: 'Apothecary Lore', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  wildRoots: { name: 'Wild Roots', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  coldSpring: { name: 'Cold Spring', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  trailTonic: { name: 'Trail Tonic', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  evergreen: { name: 'Evergreen', type: 'Stat', description: '+10 Max Health', stats: { health: 10 } },
+  stillwater: { name: 'Stillwater', type: 'Stat', description: '+7 Max Mana', stats: { mana: 7 } },
+  coalbed: { name: 'Coalbed', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  bankedFlame: { name: 'Banked Flame', type: 'Passive', description: 'Kindle’s burn deals 1 extra damage per tick.' },
+  hotCoals: { name: 'Hot Coals', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  furnaceLore: { name: 'Furnace Lore', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  redAsh: { name: 'Red Ash', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  longWick: { name: 'Long Wick', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  ashFuel: { name: 'Ash Fuel', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  burningReed: { name: 'Burning Reed', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  bellows: { name: 'Bellows', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  hotHearth: { name: 'Hot Hearth', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  kilncraft: { name: 'Kilncraft', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  livingCoal: { name: 'Living Coal', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  whiteFlame: { name: 'White Flame', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  emberCache: { name: 'Ember Cache', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  watchful: { name: 'Watchful', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  quickstep: { name: 'Quickstep', type: 'Passive', description: 'Trip weakens heavy attacks by another 3 damage.' },
+  marksman: { name: 'Marksman', type: 'Stat', description: '+7 percentage points to critical chance', stats: { critChance: 7 } },
+  falconEye: { name: 'Falcon Eye', type: 'Stat', description: '+7 percentage points to critical chance', stats: { critChance: 7 } },
+  grounded: { name: 'Grounded', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  nimble: { name: 'Nimble', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  sureStrike: { name: 'Sure Strike', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  sharpEye: { name: 'Sharp Eye', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  nimbleStep: { name: 'Nimble Step', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  ranging: { name: 'Ranging', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  cleanShot: { name: 'Clean Shot', type: 'Stat', description: '+16 percentage points to critical damage', stats: { critDamage: 16 } },
+  highGround: { name: 'High Ground', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  pinpoint: { name: 'Pinpoint', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  threadNeedle: { name: 'Thread the Needle', type: 'Stat', description: '+7 percentage points to critical chance', stats: { critChance: 7 } },
+  closingShot: { name: 'Closing Shot', type: 'Stat', description: '+20 percentage points to critical damage', stats: { critDamage: 20 } },
 } as const
 
 export type Skill = keyof typeof skills
@@ -211,6 +283,35 @@ export const skillLinks: readonly (readonly [SkillPoint, SkillPoint])[] = [
   ['aim', 'hunterStep'], ['press', 'deadeye'], ['bulwark', 'ironWall'], ['ironWall', 'ironBrawn'], ['ironBrawn', 'firmFooting'], ['firmFooting', 'veteranWard'], ['keenSteel', 'hammerHand'], ['hammerHand', 'battleRhythm'], ['battleRhythm', 'press'], ['press', 'hardBlow'],
   ['roadHeart', 'secondWind'], ['secondWind', 'breathingRoom'], ['breathingRoom', 'tonicLore'], ['tonicLore', 'wellKeeping'], ['candlewick', 'firebrand'], ['firebrand', 'furnace'], ['furnace', 'deepWell'], ['deepWell', 'emberSight'], ['deadeye', 'cutThrough'], ['cutThrough', 'hunterStep'],
   ['hunterStep', 'finisher'],
+  ['veteranWard', 'rivetMail'], ['ironWall', 'shieldRim'], ['ironBrawn', 'bastion'], ['firmFooting', 'keepWatch'],
+  ['rivetMail', 'flankWard'], ['flankWard', 'keepWatch'], ['keepWatch', 'highWall'], ['rivetMail', 'stoneFrame'],
+  ['bastion', 'keeperPlate'], ['oathplate', 'watchtower'], ['rivetMail', 'shieldRim'], ['shieldRim', 'bastion'],
+  ['bastion', 'oathplate'], ['oathplate', 'flankWard'], ['highWall', 'oakFrame'], ['oakFrame', 'stoutRings'],
+  ['stoutRings', 'redoubt'], ['redoubt', 'stoneFrame'], ['stoneFrame', 'standReady'], ['standReady', 'keeperPlate'],
+  ['keeperPlate', 'watchtower'],
+  ['edge', 'whetstone'], ['battleRhythm', 'duelist'], ['hardBlow', 'edgeBinding'], ['press', 'fullSwing'],
+  ['whetstone', 'deepCut'], ['measuredBlow', 'keenBite'], ['executionersEdge', 'masterStroke'], ['oathplate', 'weaponGrip'],
+  ['whetstone', 'duelist'], ['duelist', 'measuredBlow'], ['measuredBlow', 'executionersEdge'], ['executionersEdge', 'edgeBinding'],
+  ['edgeBinding', 'fullSwing'], ['fullSwing', 'temperedSteel'], ['weaponGrip', 'steelPoint'], ['steelPoint', 'grindingStone'],
+  ['grindingStone', 'deepCut'], ['deepCut', 'bladeMark'], ['bladeMark', 'keenBite'], ['keenBite', 'cleavingEdge'],
+  ['cleavingEdge', 'masterStroke'],
+  ['roadHeart', 'cleanBandage'], ['secondWind', 'heartyMeal'], ['breathingRoom', 'springWater'], ['tonicLore', 'fieldRemedy'],
+  ['fieldRemedy', 'harvest'], ['heartyMeal', 'hearthMeal'], ['springWater', 'apothecaryLore'], ['harvest', 'evergreen'],
+  ['highWall', 'restfulCamp'], ['herbalist', 'cleanBandage'], ['cleanBandage', 'heartyMeal'], ['heartyMeal', 'springWater'],
+  ['springWater', 'fieldRemedy'], ['restfulCamp', 'hearthMeal'], ['hearthMeal', 'apothecaryLore'], ['apothecaryLore', 'wildRoots'],
+  ['wildRoots', 'coldSpring'], ['coldSpring', 'trailTonic'], ['trailTonic', 'evergreen'], ['evergreen', 'stillwater'],
+  ['wellKeeping', 'coalbed'], ['candlewick', 'coalbed'], ['firebrand', 'hotCoals'], ['furnace', 'furnaceLore'],
+  ['deepWell', 'longWick'], ['stillwater', 'ashFuel'], ['bankedFlame', 'burningReed'], ['redAsh', 'kilncraft'],
+  ['longWick', 'whiteFlame'], ['coalbed', 'bankedFlame'], ['bankedFlame', 'hotCoals'], ['hotCoals', 'furnaceLore'],
+  ['furnaceLore', 'redAsh'], ['redAsh', 'longWick'], ['ashFuel', 'burningReed'], ['burningReed', 'bellows'],
+  ['bellows', 'hotHearth'], ['hotHearth', 'kilncraft'], ['kilncraft', 'livingCoal'], ['livingCoal', 'whiteFlame'],
+  ['whiteFlame', 'emberCache'],
+  ['cutThrough', 'watchful'], ['finisher', 'quickstep'], ['hunterStep', 'grounded'], ['emberSight', 'nimble'],
+  ['longWick', 'sureStrike'], ['edgeBinding', 'sharpEye'], ['temperedSteel', 'ranging'], ['watchful', 'cleanShot'],
+  ['marksman', 'pinpoint'], ['grounded', 'closingShot'], ['closingShot', 'emberCache'], ['watchful', 'quickstep'],
+  ['quickstep', 'marksman'], ['marksman', 'falconEye'], ['falconEye', 'grounded'], ['grounded', 'nimble'],
+  ['nimble', 'sureStrike'], ['sharpEye', 'nimbleStep'], ['nimbleStep', 'ranging'], ['ranging', 'cleanShot'],
+  ['cleanShot', 'highGround'], ['highGround', 'pinpoint'], ['pinpoint', 'threadNeedle'], ['threadNeedle', 'closingShot'],
 ]
 
 export interface Character {
@@ -222,6 +323,9 @@ export interface Character {
   equipped: Weapon
   ownedWeapons: Weapon[]
   ownedArmor: Armor[]
+  spareWeapons: Partial<Record<Weapon, number>>
+  spareArmor: Partial<Record<Armor, number>>
+  stores: Partial<Record<TownId, StoreVisit>>
   armor: Armor
   upgrades: Record<Weapon, number>
   armorUpgrades: Record<Armor, number>
@@ -239,7 +343,8 @@ export interface Character {
 
 export function createCharacter(name: string, avatar: Avatar): Character {
   return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, armorUpgrades: { ...startingArmorUpgrades }, materials: { ...startingMaterials }, mapId: 'ashford', lastTown: 'ashford', dungeons: {}, victories: 0, cleared: [], checkpoint: 'guild',
-    coins: STARTING_COINS, potions: { ...startingPotions }, vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
+    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {},
+    vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
 
 export function stats(character: Character, weapon: Weapon = character.equipped) {
@@ -286,12 +391,6 @@ export function potionDescription(id: Potion) {
   return effect.kind === 'armor'
     ? `Gain ${effect.amount} armor for ${effect.turns} enemy turns, including this one.`
     : `Gain ${effect.amount} attack power for your next ${effect.turns} turns.`
-}
-
-export function buyPotion(character: Character, vendor: PotionVendor, id: Potion): Character {
-  const { price } = potions[id]
-  if (price <= 0 || !vendor.stock.includes(id) || character.coins < price) return character
-  return { ...character, coins: character.coins - price, potions: { ...character.potions, [id]: character.potions[id] + 1 } }
 }
 
 export function drinkPotion(character: Character, id: Potion, now = Date.now()): Character {
@@ -341,6 +440,21 @@ export function gearRank(character: Character, item: GearItem) {
   return item.kind === 'weapon' ? character.upgrades[item.id] : character.armorUpgrades[item.id]
 }
 
+export function gearCount(character: Character, item: GearItem) {
+  return item.kind === 'weapon'
+    ? Number(character.ownedWeapons.includes(item.id)) + (character.spareWeapons[item.id] ?? 0)
+    : Number(character.ownedArmor.includes(item.id)) + (character.spareArmor[item.id] ?? 0)
+}
+
+export function receiveGear(character: Character, item: GearItem): Character {
+  if (item.kind === 'weapon') {
+    if (!character.ownedWeapons.includes(item.id)) return { ...character, ownedWeapons: [...character.ownedWeapons, item.id] }
+    return { ...character, spareWeapons: { ...character.spareWeapons, [item.id]: (character.spareWeapons[item.id] ?? 0) + 1 } }
+  }
+  if (!character.ownedArmor.includes(item.id)) return { ...character, ownedArmor: [...character.ownedArmor, item.id] }
+  return { ...character, spareArmor: { ...character.spareArmor, [item.id]: (character.spareArmor[item.id] ?? 0) + 1 } }
+}
+
 export function gearQuality(item: GearItem) {
   return qualities[item.kind === 'weapon' ? weapons[item.id].quality : armors[item.id].quality]
 }
@@ -369,18 +483,16 @@ export function claimEncounter(character: Character, encounter: Encounter, loot?
     xp -= xpForLevel(level)
     level++
   }
-  const ownedWeapons = new Set(character.ownedWeapons)
-  const ownedArmor = new Set(character.ownedArmor)
+  let rewarded = character
   const potions = { ...character.potions }
   const materials = { ...character.materials }
   for (const { id, count } of encounterMaterials(encounter)) materials[id] += count
   for (const item of loot ?? rollEncounterLoot(encounter)) {
-    if (item.kind === 'weapon') ownedWeapons.add(item.id)
-    else if (item.kind === 'armor') ownedArmor.add(item.id)
-    else potions[item.id]++
+    if (item.kind === 'potion') potions[item.id]++
+    else rewarded = receiveGear(rewarded, item)
   }
-  return { ...character, level, xp: level === LEVEL_CAP ? 0 : xp, materials, potions, coins: character.coins + encounterCoins(encounter),
-    victories: character.victories + 1, cleared: [...character.cleared, encounter.id], ownedWeapons: [...ownedWeapons], ownedArmor: [...ownedArmor] }
+  return { ...rewarded, level, xp: level === LEVEL_CAP ? 0 : xp, materials, potions, coins: character.coins + encounterCoins(encounter),
+    victories: character.victories + 1, cleared: [...character.cleared, encounter.id] }
 }
 
 const trollLoot = [
@@ -497,10 +609,11 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
   } else if (action === 'brace') {
     note('player', 'You raise your shield and brace.')
   } else if (action === 'mend') {
-    const restored = Math.min(health - battle.health, 10 + (learned('fieldcraft') ? 4 : 0))
+    const remedy = battle.health <= health / 2 && learned('fieldRemedy') ? 3 : 0
+    const restored = Math.min(health - battle.health, 10 + (learned('fieldcraft') ? 4 : 0) + remedy)
     next.health += restored
     next.mana -= 3
-    note('player', `Mend restores ${restored} health for 3 mana.`)
+    note('player', `Mend restores ${restored} health for 3 mana${remedy ? ' with Field Remedy' : ''}.`)
   } else if (action === 'kindle') {
     next.mana -= 3
     next.enemyHealth = Math.max(0, battle.enemyHealth - 4)
@@ -512,18 +625,22 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     const momentum = action === 'strike' && battle.lastAction === 'strike' && learned('momentum') ? 2 : 0
     const bashBonus = action === 'bash' ? 2 + (battle.blockedLast && learned('counter') ? 4 : 0) : 0
     const critical = critChance > 0 && random() * 100 < critChance
+    const measured = critical && action === 'strike' && learned('measuredBlow') ? 3 : 0
     const attackPower = power + (battle.buffs.power?.amount ?? 0)
-    const damage = Math.round(((action === 'trip' ? Math.ceil(attackPower / 2) : attackPower) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1))
+    const damage = Math.round(((action === 'trip' ? Math.ceil(attackPower / 2) : attackPower) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1)) + measured
     next.enemyHealth = Math.max(0, battle.enemyHealth - damage)
     if (spell) next.mana -= spell.cost
     else next.opened = true
     note('player', `${actionName(character, action)} hits for ${damage} damage${critical ? ' (critical)' : ''}${opening ? ' with Steady Hands' : momentum ? ' with Momentum' : ''}.`)
+    if (measured) note('effect', `Measured Blow adds ${measured} damage to the critical hit.`)
     if (action === 'bash') next.bashReady = battle.turn + 3
   }
   if (next.enemyHealth > 0 && next.burn) {
-    next.enemyHealth = Math.max(0, next.enemyHealth - 3)
+    const banked = learned('bankedFlame')
+    const damage = banked ? 4 : 3
+    next.enemyHealth = Math.max(0, next.enemyHealth - damage)
     next.burn--
-    note('effect', `${enemy.name} takes 3 burn damage.`)
+    note('effect', `${enemy.name} takes ${damage} burn damage${banked ? ' with Banked Flame' : ''}.`)
   }
   if (next.enemyHealth === 0) {
     next.outcome = 'victory'
@@ -536,12 +653,17 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     } else if (next.blockedLast) {
       note('effect', `Brace blocks ${enemy.name}’s ${intent.name.toLowerCase()}.`)
     } else {
-      const guarded = intent.heavy === true && !battle.guardUsed && learned('guard')
+      const firstHeavy = intent.heavy && !battle.guardUsed
+      const guarded = firstHeavy && learned('guard')
+      const watch = firstHeavy && learned('keepWatch')
+      const quickstep = action === 'trip' && intent.heavy && learned('quickstep')
       const stagger = action === 'trip' ? 4 + (learned('footwork') ? 2 : 0) : action === 'bash' && battle.blockedLast ? 4 : 0
-      const damage = Math.max(1, intent.damage - armor - (next.buffs.armor?.amount ?? 0) - (guarded ? 3 : 0) - stagger)
+      const reduction = (guarded ? 3 : 0) + (watch ? 2 : 0) + (quickstep ? 3 : 0)
+      const damage = Math.max(1, intent.damage - armor - (next.buffs.armor?.amount ?? 0) - reduction - stagger)
       next.health = Math.max(0, next.health - damage)
-      next.guardUsed ||= guarded
-      note('enemy', `${intent.name} hits you for ${damage} damage${guarded ? ' after Guard Training' : stagger ? ' after staggering the enemy' : ''}.`)
+      next.guardUsed ||= Boolean(guarded || watch)
+      const defenses = [guarded && 'Guard Training', watch && 'Keep Watch', quickstep && 'Quickstep'].filter(Boolean).join(' and ')
+      note('enemy', `${intent.name} hits you for ${damage} damage${defenses ? ` after ${defenses}` : stagger ? ' after staggering the enemy' : ''}.`)
       if (next.health === 0) next.outcome = 'defeat'
     }
   }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { armors, drinkPotion, gearQuality, gearRank, LEVEL_CAP, materialIds, materialNames, qualities, potionDescription, potionIds, potions, stats, upgradeCost, upgradeGear, weapons, xpForLevel, type Character, type InventoryItem, type Stats } from './game'
+import { armors, drinkPotion, gearCount, gearQuality, gearRank, LEVEL_CAP, materialIds, materialNames, qualities, potionDescription, potionIds, potions, stats, upgradeCost, upgradeGear, weapons, xpForLevel, type Character, type InventoryItem, type Stats } from './game'
 import { Coins, Icon, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
 
 interface Props {
@@ -47,6 +47,7 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
   const potion = selected.kind === 'potion' ? potions[selected.id] : null
   const canDrink = selected.kind === 'potion' && drinkPotion(character, selected.id, vitals.at) !== character
   const upgraded = gear ? gearRank(character, gear) : 0
+  const copies = gear ? gearCount(character, gear) : 0
   const equipped = selected.kind === 'weapon' ? selected.id === character.equipped : selected.kind === 'armor' && selected.id === character.armor
   const cost = gear ? upgradeCost(character, gear) : null
   const canUpgrade = cost && character.materials[cost.id] >= cost.count
@@ -98,7 +99,8 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
               {potion && 'turns' in potion.effect && <p>Drink during combat from the skill strip.</p>}
             </> : <>
               {item && gear && <><p className={`quality-label quality-${item.quality}`}>{qualities[item.quality].name} · Up to +{gearQuality(gear).cap}</p>
-                <p>{item.description}</p><p className="item-mods">{gearModifiers(item.stats, gear.kind, upgraded)}</p></>}
+                <p>{item.description}</p><p className="item-mods">{gearModifiers(item.stats, gear.kind, upgraded)}</p>
+                {copies > 1 && <p>{copies} carried · {copies - 1} spare</p>}</>}
             </>}
           </div>
           {(selected.kind === 'weapon' || selected.kind === 'armor') && <div className="item-actions">

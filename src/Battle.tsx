@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { battleArt, enemyArt } from './art'
-import { actionDetails, actionIcon, actionName, availableActions, canUseAction, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
+import { actionDetails, actionIcon, actionName, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
 import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials, maps, type Encounter } from './world-data'
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
@@ -157,10 +157,10 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
           <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to town'}</h2>
           <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${encounterMaterials(encounter).map(({ id, count }) => count + ' ' + materialNames[id]).join(' · ')}${rewardSaved ? ' · Saved' : ''}` : 'You retreat to your last town with 1 health. Rest to recover.'}</p>
           {battle.outcome === 'victory' && <p className="battle-coins"><Coins amount={encounterCoins(encounter)} gain /></p>}
-          {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map(item => {
+          {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map((item, index) => {
             const details = lootDetails(item)
-            const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : item.kind === 'armor' && character.ownedArmor.includes(item.id)
-            return <li key={item.id}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{owned && <small>Already owned</small>}</button></li>
+            const spare = item.kind !== 'potion' && gearCount(character, item) > 0
+            return <li key={`${item.kind}-${item.id}-${index}`}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{spare && <small>Spare copy</small>}</button></li>
           })}</ul>}
           {saveError && <p className="battle-error" role="alert">{saveError.message}</p>}
         </div>
