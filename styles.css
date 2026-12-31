@@ -1,0 +1,123 @@
+:root {
+  color-scheme: dark;
+  font-family: Georgia, 'Times New Roman', serif;
+  color: #f3e6cc;
+  background: #1e2820;
+  font-synthesis: none;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 76% 35%, #52614a 0%, transparent 65%),
+    linear-gradient(150deg, #162219, #272a21 70%, #1c241d);
+}
+
+.preview {
+  width: min(100%, 96rem);
+  min-height: 100vh;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 6vw, 6rem);
+  display: grid;
+  grid-template-columns: minmax(17rem, 5fr) minmax(0, 8fr);
+  gap: clamp(2rem, 5vw, 5rem);
+  align-items: center;
+}
+
+.intro {
+  padding-block: 1rem;
+}
+
+.label {
+  margin: 0 0 1.1rem;
+  color: #e2bc88;
+  font: 600 0.78rem/1.4 system-ui, sans-serif;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(3rem, 5.8vw, 5.8rem);
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  text-shadow: 0 0.05em #2d2418;
+}
+
+.description {
+  max-width: 28ch;
+  margin: 1.25rem 0 1.8rem;
+  color: #dfd3b8;
+  font-size: clamp(1.05rem, 1.5vw, 1.3rem);
+  line-height: 1.55;
+}
+
+.plan-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1rem;
+  border: 1px solid #fae2b0;
+  border-radius: 0.125rem 0.3rem 0.15rem 0.22rem;
+  box-shadow: 0 0.25rem #735938;
+  color: #282319;
+  background: #ead1a0;
+  font: 650 0.9rem/1.25 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+.plan-link:hover {
+  background: #f6dfb5;
+}
+
+.plan-link:focus-visible {
+  outline: 2px solid #fff2cc;
+  outline-offset: 0.4rem;
+}
+
+.battle {
+  margin: 0;
+  padding: clamp(0.45rem, 1vw, 0.8rem) clamp(0.45rem, 1vw, 0.8rem) 0;
+  border: 1px solid #eed5a6;
+  border-radius: 0.35rem 0.18rem 0.45rem 0.27rem;
+  box-shadow: 0 1.25rem 3rem #141b14b0;
+  background: linear-gradient(160deg, #f2dab0, #caab78);
+  color: #3b2d1d;
+}
+
+.battle img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #987954;
+}
+
+.battle figcaption {
+  padding: 0.65rem 0.35rem;
+  font: 600 0.76rem/1.4 system-ui, sans-serif;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 53rem) {
+  .preview {
+    min-height: auto;
+    grid-template-columns: 1fr;
+    max-width: 45rem;
+    gap: 1.5rem;
+    padding-block: 2.5rem;
+  }
+
+  .intro {
+    padding-block: 0;
+  }
+
+  h1 {
+    font-size: clamp(2.8rem, 11vw, 5.25rem);
+  }
+}

@@ -2,6 +2,8 @@
 
 Deedborn is a browser-first, turn-based 2D medieval fantasy RPG. Text tells the story and records what happened in combat. Painted paper standees bring each fight to life. Every character starts on the same skill tree and grows through the skills they learn.
 
+[Browser preview](https://thedevnaamnei.github.io/deedborn/) · [First playable demo plan](docs/first-demo.md)
+
 ## Battle reference
 
 ![Deedborn battle mockup showing a paper hero facing a troll and goblin at a ruined arch, with a searchable skill strip and the Brace tooltip](docs/deedborn-battle-reference.png)
@@ -44,4 +46,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The first playable milestone is one troll fight at the ruined arch with **Strike**, **Brace**, and **Shield Bash**. It should let the player read the club windup, choose a response, see the paper cutouts react, and play through the turn handoff with mouse, keyboard, or touch.
+The first playable demo starts at the title screen and takes the player through character creation, camp, and one troll hunt at the ruined arch. A player can earn a drop, upgrade a weapon, and load the same character after refreshing the browser. The [demo plan](docs/first-demo.md) defines the screens, save checkpoints, and equipment loop.
+
+To run the design preview locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).
