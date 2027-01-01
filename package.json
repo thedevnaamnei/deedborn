@@ -1,15 +1,26 @@
 {
   "name": "deedborn",
+  "version": "1.0.0",
   "private": true,
+  "description": "A classless, turn-based fantasy RPG in a world of hand-cut paper.",
+  "author": "Sayantan Bakshi <thedevnaamnei@users.noreply.github.com>",
+  "homepage": "https://thedevnaamnei.github.io/deedborn/",
   "type": "module",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:native": "tsc --noEmit && vite build --base / --outDir dist-native",
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/cli": "8.7.2",
+    "@capacitor/core": "8.7.2",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0",
     "typescript": "7.1.2",
     "vite": "8.4.6"
   },

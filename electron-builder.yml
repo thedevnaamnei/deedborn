@@ -1,0 +1,21 @@
+appId: io.github.thedevnaamnei.deedborn
+productName: Deedborn
+asar: true
+directories:
+  output: installers
+files:
+  - desktop/main.cjs
+  - dist-native/**/*
+  - LICENSE.txt
+win:
+  target: nsis
+  icon: public/icons/deedborn-512.png
+  artifactName: Deedborn-${version}-Windows-${arch}.${ext}
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Game
+  maintainer: Sayantan Bakshi <thedevnaamnei@users.noreply.github.com>
+  icon: public/icons/deedborn-512.png
+  artifactName: Deedborn-${version}-Linux-${arch}.${ext}
