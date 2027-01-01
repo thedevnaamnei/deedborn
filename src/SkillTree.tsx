@@ -84,6 +84,86 @@ const points: Record<SkillPoint, [number, number, string]> = {
   pinpoint: [1664, 1010, '✹'],
   threadNeedle: [1549, 1121, '✥'],
   closingShot: [1402, 1170, '✹'],
+  stoneStance: [-434, 248, '◈'],
+  barkGuard: [-370, 84, '✚'],
+  linkedRings: [-279, -70, '◈'],
+  bucklerGrip: [-163, -208, '◈'],
+  strongBack: [-25, -328, '✚'],
+  shieldStrap: [132, -426, '◈'],
+  quenchedPlate: [305, -501, '◈'],
+  towerGuard: [487, -551, '✚'],
+  outerRampart: [-631, 99, '◈'],
+  wovenLiner: [-540, -94, '✚'],
+  castRivets: [-418, -271, '◈'],
+  wallBracing: [-267, -429, '◈'],
+  broadFrame: [-92, -563, '✚'],
+  steelPanels: [104, -669, '◈'],
+  citadelWard: [316, -746, '◈'],
+  stoneBastion: [538, -792, '✚'],
+  temperedTang: [676, -573, '✦'],
+  weightedHilt: [867, -569, '✦'],
+  honedPoint: [1054, -537, '✥'],
+  lowCut: [1234, -479, '✹'],
+  swiftCleave: [1402, -396, '✦'],
+  wedgeStrike: [1553, -290, '✦'],
+  bevel: [1684, -164, '✥'],
+  cleanBreak: [1792, -20, '✹'],
+  steeledGrip: [765, -805, '✦'],
+  longBlade: [992, -785, '✦'],
+  sharpPoint: [1212, -732, '✥'],
+  openWound: [1421, -648, '✹'],
+  smithsReach: [1613, -535, '✦'],
+  strongSwing: [1783, -396, '✦'],
+  heavyEdge: [1928, -234, '✹'],
+  keenerSteel: [2043, -52, '✥'],
+  highPerch: [1874, 137, '✥'],
+  quietFeet: [1928, 304, '✥'],
+  wornTread: [1953, 477, '◈'],
+  farAim: [1948, 651, '✹'],
+  quickNock: [1914, 822, '✥'],
+  sightLine: [1850, 986, '✥'],
+  sharpRelease: [1759, 1140, '✹'],
+  steadyStep: [1643, 1278, '◈'],
+  fletching: [2127, 143, '✥'],
+  quiverReach: [2176, 349, '✥'],
+  stoneTread: [2190, 558, '◈'],
+  longShot: [2168, 768, '✹'],
+  sightMark: [2111, 971, '✥'],
+  sureDraw: [2020, 1164, '✹'],
+  farSight: [1898, 1341, '✥'],
+  cleanRelease: [1747, 1499, '✹'],
+  sparkWell: [1505, 1398, '❖'],
+  coalTongs: [1348, 1496, '✦'],
+  openVent: [1175, 1571, '✦'],
+  bellowsGrip: [993, 1621, '❖'],
+  emberbed: [804, 1643, '✦'],
+  stoneKiln: [613, 1639, '❖'],
+  brightAsh: [426, 1607, '✦'],
+  warmCoals: [246, 1549, '❖'],
+  openHearth: [1572, 1633, '❖'],
+  ironBellows: [1376, 1739, '✦'],
+  kilnVent: [1164, 1816, '✦'],
+  emberFlue: [942, 1862, '❖'],
+  coalBasket: [715, 1875, '✦'],
+  deepHearth: [488, 1855, '❖'],
+  crownFlame: [268, 1802, '✦'],
+  lastEmber: [59, 1718, '❖'],
+  herbBundle: [78, 1466, '✚'],
+  bandageRoll: [-73, 1360, '✚'],
+  coldTonic: [-204, 1234, '❖'],
+  woolLining: [-312, 1090, '◈'],
+  warmBroth: [-394, 933, '✚'],
+  deepFlask: [-448, 766, '❖'],
+  trailRest: [-473, 593, '✚'],
+  waterSkin: [-468, 419, '❖'],
+  driedRoots: [-133, 1605, '✚'],
+  restfulMeal: [-303, 1466, '✚'],
+  rootTonic: [-448, 1304, '❖'],
+  wovenCoat: [-563, 1122, '◈'],
+  herbalBrew: [-647, 927, '✚'],
+  fullFlask: [-696, 721, '❖'],
+  campHearth: [-710, 512, '✚'],
+  pureWater: [-688, 302, '❖'],
 }
 
 const skillIds = Object.keys(skills) as Skill[]
@@ -91,8 +171,8 @@ const groups = [
   { name: 'Guard', x: 490, y: 81 }, { name: 'Weapons', x: 1045, y: 113 },
   { name: 'Remedies', x: 243, y: 620 }, { name: 'Fire', x: 670, y: 1105 }, { name: 'Footwork', x: 1130, y: 704 },
 ]
-const atlasBounds = { left: -270, top: -263, width: 2060, height: 1822 }
-const minimumScale = .27
+const atlasBounds = { left: -800, top: -860, width: 3080, height: 2820 }
+const minimumScale = .20
 
 interface Camera { x: number; y: number; scale: number }
 
@@ -214,7 +294,7 @@ export function SkillTree({ character, locked, notice, error, conflict, onBack, 
     <div className={`tree-viewport${dragging ? ' dragging' : ''}`} ref={viewport} aria-label="Skill tree map"
       onPointerDown={beginDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag} onLostPointerCapture={endDrag}
       onPointerLeave={event => { if (!drag.current?.moved) endDrag(event) }}>
-      <div className="tree-atlas" style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}>
+      <div className={`tree-atlas${camera.scale < .32 ? ' atlas-overview' : ''}`} style={{ transform: `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})` }}>
         <div className="atlas-orbit inner-orbit" aria-hidden="true" /><div className="atlas-orbit outer-orbit" aria-hidden="true" />
         {groups.map(group => <span className="atlas-region" key={group.name} style={{ left: group.x, top: group.y }} aria-hidden="true">{group.name}</span>)}
         {skillLinks.map(([from, to]) => {

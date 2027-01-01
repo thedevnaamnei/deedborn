@@ -35,7 +35,7 @@ export function GeneralStore({ character, town, busy, notice, error, conflict, o
 
   function trade(item: InventoryItem) {
     const updated = tab === 'buy' ? buyFromStore(character, town, item) : sellToStore(character, town, item)
-    if (updated !== character) onTrade(updated, `${storeItemDetails(item).name} ${tab === 'buy' ? 'purchased' : 'sold'} · Saved`)
+    if (updated !== character) onTrade(updated, `${storeItemDetails(character, item).name} ${tab === 'buy' ? 'purchased' : 'sold'} · Saved`)
   }
 
   return <main className="interior page-width">
@@ -55,7 +55,7 @@ export function GeneralStore({ character, town, busy, notice, error, conflict, o
       <div className="save-status" role={error ? 'alert' : 'status'}>{error ? <><span>{error}</span>{conflict && <button className="button quiet" onClick={onReload}>Return to Menu</button>}</> : busy ? 'Saving trade…' : notice}</div>
       <ul className="shop-stock">
         {offers.map(({item, quantity, price}) => {
-          const details = storeItemDetails(item)
+          const details = storeItemDetails(character, item)
           const held = itemCount(character, item)
           const gear = item.kind === 'weapon' || item.kind === 'armor'
           const disabled = locked || !quantity || !price || (tab === 'buy' && character.coins < price)

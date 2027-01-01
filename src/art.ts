@@ -19,6 +19,19 @@ import snow from '../assets/snow-stage.webp'
 import rimewolf from '../assets/rimewolf.webp'
 import warden from '../assets/ice-warden.webp'
 import revenant from '../assets/storm-revenant.webp'
+import rootcellar from '../assets/rootcellar-map.webp'
+import redwater from '../assets/redwater-map.webp'
+import merewatch from '../assets/merewatch-map.webp'
+import copperwood from '../assets/copperwood-map.webp'
+import brassworks from '../assets/brassworks-map.webp'
+import glasswaste from '../assets/glasswaste-map.webp'
+import sunward from '../assets/sunward-map.webp'
+import citadel from '../assets/high-citadel-map.webp'
+import archive from '../assets/archive-map.webp'
+import dust from '../assets/dust-stage.webp'
+import stalker from '../assets/reed-stalker.webp'
+import sentinel from '../assets/brass-sentinel.webp'
+import sunRevenant from '../assets/sun-revenant.webp'
 import forest from '../assets/forest-stage.webp'
 import dungeon from '../assets/dungeon-stage.webp'
 import type { EnemyId, MapId, Stage } from './world-data'
@@ -40,11 +53,12 @@ import goblin from '../assets/roadside-goblin.webp'
 export { clearing, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearBody, swordBody, townMap, troll, weaponBody }
 
 export const mapArt: Record<MapId, string> = {
-  ashford: townMap, 'north-road': fieldMap, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
+  ashford: townMap, 'north-road': fieldMap, rootcellar, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
   whitepine, rimegate, glacier, crown, spire,
+  redwater, merewatch, copperwood, brassworks, glasswaste, sunward, citadel, archive,
 }
-export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant }
-export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow }
+export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant, stalker, sentinel, sunRevenant }
+export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow, dust }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 

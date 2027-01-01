@@ -22,7 +22,7 @@ Hovering or focusing a skill highlights it in place and shows a description just
 
 ## Classless progression
 
-Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. The atlas offers at least four unlockable nodes per point at the latest supported content level. The level-30 demo has **120 unlockable nodes**, and the full game targets at least **400**.
+Characters start at **level 1** with **one skill point**. Each level through the initial cap of **99** grants one point, for **99 points total**. The atlas offers at least four unlockable nodes per point at the latest supported content level. The level-50 demo has **200 unlockable nodes**, and the full game targets at least **400**.
 
 Everyone starts at the same free origin. Drag or zoom the atlas to explore, select a node to inspect it, and invest in an active skill, conditional passive, or always-on stat connected to the origin or an allocated node. [Read the skill tree design](docs/skill-tree.md).
 
@@ -41,7 +41,7 @@ The wider campaign can use a half-burned atlas to choose roads. Recovered field 
 
 Level 1 requires **10 XP**, level 2 requires **14 XP**, and the requirement grows by **40% per level** before rounding to whole XP. Ten level 1 victories earn the first level-up. Stronger enemies pay more XP. Equipment adds its own stats to the character’s base values. The six weapon families are sword and shield, axe, spear, bow, staff, and sorcerer’s tome.
 
-The route links Ashford, Greyhaven, and Rimegate through eight fields and four dungeons. Fields repopulate on re-entry, and dungeons preserve clears until the player has spent 18 minutes away. Maps remain open for travel above their recommended range with encounters suppressed.
+The route links Ashford, Greyhaven, Rimegate, Merewatch, and Sunward through twelve fields and seven dungeons. Fields repopulate on re-entry, and dungeons preserve clears until the player has spent 18 minutes away. Maps remain open for travel above their recommended range with encounters suppressed.
 
 ## Browser build
 
@@ -49,6 +49,6 @@ The browser is the first release target across desktop and mobile. Windows, Linu
 
 The proposed stack is **React, TypeScript, Vite, and CSS**. Use HTML and CSS for the layered battle stage and React for the skill strip, skill tree, customization, and other screens. Keep turn rules in plain TypeScript so they can be tested on their own. Each action produces the next battle state and the events the stage and log should show.
 
-The React demo includes regular encounters through level 30 and gear upgrades from Normal +1 through Unique +6. After Cinder Heights, the route continues through Whitepine Reach, Rimegate, Glacier Step, and Storm Crown. Hollow Spire holds the level-32 Hollow Castellan. Dungeon bosses are the only source of Perfect potions. Town general stores sell potions, gear, and materials in limited shipments every 30 minutes and buy unwanted items, including spare gear drops. The next planned system is forging new equipment. [Gameplay rules and roadmap](docs/first-demo.md).
+The React demo includes regular encounters through level 50 and gear upgrades from Normal +1 through Unique +6. The route continues beyond Storm Crown through Redwater March, Copperwood, Glasswaste, and High Citadel, with the level-52 Warden in Buried Archive. Each town’s blacksmith has local molds. Combine two Forging Materials and an optional Special Forging Material to make new weapons and armor. General stores stock local goods in half-hour shipments. [Gameplay rules and roadmap](docs/first-demo.md).
 
 To run the demo locally, use Node.js 24 and run `npm ci`, then `npm run dev`. GitHub Actions builds and publishes `main` to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).

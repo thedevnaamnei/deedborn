@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { battleArt, enemyArt } from './art'
-import { actionDetails, actionIcon, actionName, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
+import { actionDetails, actionIcon, actionName, activeWeapon, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
 import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials, maps, type Encounter } from './world-data'
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
@@ -141,7 +141,7 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
           {battle.buffs.power && <span>+{battle.buffs.power.amount} Attack · {battle.buffs.power.turns} left</span>}
         </div>}
         <div className={`fighter hero-fighter${stage === 'player' ? ` move-${isPotion(played) ? 'potion' : played}` : ''}${battle.outcome === 'defeat' ? ' down' : ''}`}>
-          <div className="ground-shadow" /><AvatarArt avatar={character.avatar} weapon={character.equipped} className="hero-sprite" />
+          <div className="ground-shadow" /><AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="hero-sprite" />
         </div>
         <div className={`fighter troll-fighter${enemy.id === 'goblin' ? ' goblin-fighter' : ''}${stage === 'troll' ? ' move-troll' : ''}${battle.outcome === 'victory' ? ' down' : ''}`}>
           {!stage && !battle.outcome && intent.heavy && <div className="warning-marks" aria-hidden="true"><i /><i /><i /></div>}
@@ -159,8 +159,8 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
           {battle.outcome === 'victory' && <p className="battle-coins"><Coins amount={encounterCoins(encounter)} gain /></p>}
           {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map((item, index) => {
             const details = lootDetails(item)
-            const spare = item.kind !== 'potion' && gearCount(character, item) > 0
-            return <li key={`${item.kind}-${item.id}-${index}`}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{spare && <small>Spare copy</small>}</button></li>
+            const spare = (item.kind === 'weapon' || item.kind === 'armor') && gearCount(character, item) > 0
+            return <li key={`${item.kind}-${item.id}-${index}`}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{item.kind === 'forgeMaterial' && <small>×{item.count}</small>}{spare && <small>Spare copy</small>}</button></li>
           })}</ul>}
           {saveError && <p className="battle-error" role="alert">{saveError.message}</p>}
         </div>

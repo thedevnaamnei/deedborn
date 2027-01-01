@@ -1,6 +1,6 @@
 # Deedborn playable demo
 
-The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 30. This document records the gameplay rules for this region and future maps.
+The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 50. This document records the gameplay rules for this region and future maps.
 
 ## Screen flow
 
@@ -21,6 +21,7 @@ flowchart TD
     Town <-->|Talk to Elowen| Guild
     Town <-->|Visit the outfitter| Outfitter[Inventory and upgrades]
     Town <-->|Buy and sell items| Store[General Store]
+    Town <-->|Forge new gear| Blacksmith[Blacksmith]
     Town <-->|Inspect and invest| Atlas[Skill tree atlas]
     Town <-->|Travel through the North Gate| Field
     Field -->|Choose an encounter| Battle[Turn-based battle]
@@ -38,7 +39,8 @@ flowchart TD
 | Battle | The full-width stage follows the [approved battle reference](deedborn-battle-reference.png). Click or tap a skill card to select it. Double-click or double-tap that card to act. The Battle Log opens a turn-by-turn parchment journal. |
 | Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
 | General Store | Buy potions, gear, and materials from rotating stock. Sell unwanted items for coins. Show the current stock, carried quantity, price, and time until the next shipment. |
-| Skill Tree | Drag and zoom an inked atlas with 120 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
+| Blacksmith | Choose a local mold and Forging Materials, inspect the quality and breakage odds, then forge a new piece of equipment. |
+| Skill Tree | Drag and zoom an inked atlas with 200 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
 
@@ -50,6 +52,7 @@ New Game and Load Game request fullscreen from the player's selection. On touch-
 | --- | --- | --- |
 | Ashford | Safe town | |
 | North Road | 1–3 | |
+| Old Rootcellar | 1–4 | Cellar Knave, level 5 |
 | Briarwood | 4–6 | |
 | Stonecut Pass | 7–9 | |
 | Old Quarry | 8–11 | Quarry Colossus, level 13 |
@@ -63,15 +66,24 @@ New Game and Load Game request fullscreen from the player's selection. On touch-
 | Glacier Step | 25–27 | |
 | Storm Crown | 28–30 | |
 | Hollow Spire | 25–30 | Hollow Castellan, level 32 |
+| Redwater March | 31–35 | |
+| Merewatch | Safe town | |
+| Copperwood | 36–40 | |
+| Old Brassworks | 35–40 | Brass Foreman, level 43 |
+| Glasswaste | 41–45 | |
+| Sunward | Safe town | |
+| High Citadel | 46–50 | |
+| Buried Archive | 45–50 | Archive Warden, level 52 |
 
-The main route runs from Ashford through North Road, Briarwood, and Stonecut Pass to Greyhaven, then through Blackfen, Cinder Heights, and Whitepine Reach to Rimegate. Glacier Step and Storm Crown continue beyond Rimegate. Old Quarry branches from Stonecut Pass, Sunken Crypt from Blackfen, Ember Vault from Cinder Heights, and Hollow Spire from Glacier Step. Routes work in both directions. Town NPCs provide places to introduce future quests.
+The main route runs from Ashford through North Road, Briarwood, and Stonecut Pass to Greyhaven, then through Blackfen, Cinder Heights, and Whitepine Reach to Rimegate. Glacier Step and Storm Crown continue beyond Rimegate. Redwater March connects to Merewatch, and Copperwood and Glasswaste lead on to Sunward and High Citadel. Dungeons branch from nearby fields. Routes work in both directions.
 
 - **Recommended range.** Use the lowest and highest regular encounter levels. A player can travel through an area at any level. Above the upper end of the range, the map shows no monsters, including wanderers and dungeon bosses.
 - **Field encounters.** Maps can hold multiple placements of the same enemy type. A standout field encounter is an ordinary enemy from a higher-level area with its usual stats and loot rules. North Road has ten level 1 goblins, two level 2 goblins, two level 3 goblins, and a level 5 Moss Troll from Briarwood. Victories clear encounters for the visit. Leaving and re-entering repopulates the field while the player is in range.
-- **Dungeons.** Each has one true boss, the highest-level enemy on the map. Bosses award extra XP and coins, guaranteed gear, extra materials, and chance-based bonus loot. Regular dungeon encounters also yield upgrade materials and can drop gear.
+- **Regular fight pacing.** Benchmark against a character using on-level Rare gear and basic hits. A starter field monster targets about three hits. The next stretch targets four, level 50 targets about six, and the ordinary-monster target reaches ten at level 99. Critical hits, stronger gear, better forging materials, upgrades, and invested damage nodes can shorten a fight. True bosses have their own fight pacing.
+- **Dungeons.** Field encounters remain available for all dungeon levels. Dungeons offer higher XP, forging materials, and gear, and they give all enemies including bosses 30% more HP than a field creature of the same type and level, rounded to a whole point. Each dungeon has one true boss, the highest-level enemy on the map. Bosses also award extra coins, guaranteed gear, and a chance at special loot.
 - **Dungeon reset.** Leaving a partly or fully cleared dungeon starts an 18-minute reset timer. Returning sooner restores only uncleared encounters. Leaving again starts a new period away. After 18 minutes away, the entire dungeon repopulates on entry if the player is in range. The timer and cleared encounters survive saving and reloading. Returning from combat or opening another screen counts as the same visit.
-- **XP.** Each level requires 40% more XP before rounding. Use `round(10 × 1.4^(level − 1))` for the threshold. The first five thresholds are 10, 14, 20, 27, and 38. Ten level 1 victories at 1 XP each earn level 2. Regular XP is the greater of the enemy level and `floor(1.38^(enemy level − 1))`. The new region’s regular encounters earn an additional 18%, and regular dungeon encounters apply the existing 28% bonus. Dungeon bosses award three times the base regular XP for their level.
-- **Classless allocation.** Start at level 1 with one point and earn one per level through the initial cap of 99. Offer at least four unlockable nodes per point at the highest level supported by the content. The level-30 demo has 120 unlockable nodes plus the free origin. Active moves, conditional passives, and always-on stat nodes cost one point each. The full game targets at least 400 unlockable nodes. [Skill tree design](skill-tree.md)
+- **XP.** Each level requires 40% more XP before rounding. Use `round(10 × 1.4^(level − 1))` for the threshold. The first five thresholds are 10, 14, 20, 27, and 38. Ten level 1 victories at 1 XP each earn level 2. The base enemy XP formula grows by 38% per level through enemy level 24 and by 30% per level after that, with a floor of one XP per enemy level. Regular encounters from Whitepine Reach onward get an additional 18%, and regular dungeon encounters apply a further 28% bonus. Dungeon bosses award three times the base regular XP for their level.
+- **Classless allocation.** Start at level 1 with one point and earn one per level through the initial cap of 99. Offer at least four unlockable nodes per point at the highest level supported by the content. The level-50 demo has 200 unlockable nodes plus the free origin. Active moves, conditional passives, and always-on stat nodes cost one point each. The full game targets at least 400 unlockable nodes. [Skill tree design](skill-tree.md)
 
 ## Equipment and character stats
 
@@ -86,7 +98,7 @@ Health, mana, attack power, armor, critical chance, and critical damage come fro
 | Legendary | +5 | 2 Ember Glass |
 | Unique | +6 | 2 Vault Core |
 
-Upgrade owned gear one rank at a time at either town outfitter. Each weapon rank adds 2 Attack Power, and each armor rank adds 1 Armor. The three dungeons introduce Quarry Slate, Crypt Silver, and Vault Core. Cinder Heights supplies Ember Glass. Later dungeons can supply earlier materials after the player outlevels their original maps.
+Upgrade owned gear one rank at a time at a town outfitter. Each weapon rank adds 2 Attack Power, and each armor rank adds 1 Armor. Dungeon routes supply Quarry Slate, Crypt Silver, and Vault Cores. Cinder Heights supplies Ember Glass. Later dungeons can supply earlier materials after the player outlevels their original maps.
 
 Victory loot goes straight to the satchel. Selecting a drop in the results opens it in Inventory. Each repeat gear drop adds an unupgraded spare copy of that item to the satchel. Mosswood Club, Ironbark Coat, and Knotwood Maul can drop from any Moss Troll at 38%, 18%, and 8% respectively. The Quarry Colossus guarantees Slate Cleaver, the Crypt Keeper guarantees Cryptbound Tome, and the Furnace Guardian guarantees Furnace Oath. Whitepine Reach, Glacier Step, and Storm Crown can drop Legendary gear. The Hollow Castellan guarantees Oath of the Spire and has a 30% chance to drop Mantle of the Castellan.
 
@@ -99,8 +111,8 @@ Health and mana carry between encounters. Outside combat, recover 1 HP per 20 se
 | Diluted | 8 | 4 | 2 coins | Ashford |
 | Low | 12 | 6 | 3 coins | Ashford or Greyhaven |
 | Mid | 18 | 9 | 5 coins | All towns |
-| High | 28 | 14 | 8 coins | Greyhaven or Rimegate |
-| Superior | 44 | 22 | 13 coins | Rimegate |
+| High | 28 | 14 | 8 coins | Greyhaven and later towns |
+| Superior | 44 | 22 | 13 coins | Rimegate and later towns |
 | Perfect | Full | Full | | Dungeon bosses |
 
 A dungeon boss has a 0.5% chance to drop Perfect HP and a 0.5% chance to drop Perfect Mana, with at most one Perfect potion per victory. Drink recovery potions from the satchel or use them in battle as a turn. Town stores can stock Ironhide Draught and Battle Draught for 4 coins. They grant 3 armor for three enemy turns or 3 attack power for the next three player turns, respectively. Another dose refreshes the duration.
@@ -118,14 +130,32 @@ Each store draws from its own catalog based on nearby field levels. The catalog 
 | Ashford, North Road (1–3) | Starter weapons, Mosswood Club, Leather Jerkin, Padded Coat, and Ironbark Coat | Diluted through Mid, Iron Scrap, and Briar Resin |
 | Greyhaven, Stonecut Pass and Blackfen (7–13) | Knotwood Maul, Briar Bow, Fenlight Staff, Quarry Mail, and Fenweave Mantle | Low through High, Iron Scrap, Briar Resin, Quarry Slate, and Crypt Silver |
 | Rimegate, Whitepine Reach and Glacier Step (21–27) | Rimeforged Axe, Cinder Pike, Glacier Staff, Whitepine Mail, and Glacier Plate | Mid through Superior, Crypt Silver, Ember Glass, and Vault Cores |
+| Merewatch, Redwater March and Copperwood (31–40) | Redwater Spear, Copperwood Axe, Merewood Staff, Merewatch Mail, and Foundry Plate | Mid through Superior, Quarry Slate, Crypt Silver, and Vault Cores |
+| Sunward, Glasswaste and High Citadel (41–50) | Sunward Folio, Citadel Watch Bow, Glasswaste Lance, Sunward Coat, and Sunward Lamellar | Mid through Superior, Crypt Silver, Ember Glass, and Vault Cores |
 
 Quantities vary within ranges, with less stock as rarity increases. Each stocked weapon or armor piece comes as a single copy. Diluted recovery potions come in shipments of 10–12 per item, Low in 7–9, Mid in 5–6, High in 3–4, and Superior in 1–2. Materials range from 13–15 Iron Scrap to 1–2 Vault Cores. Perfect potions come from dungeon bosses.
 
 Sell gear, potions, and materials one unit at a time. Gear sales take an unupgraded spare first. Selling the last copy requires unequipping it. Most items sell for half their retail value rounded down, with a minimum of one coin. An upgraded primary gear copy adds two coins per rank to its sale value. A Perfect potion sells for 25 coins.
 
+## Forging
+
+At a town blacksmith, select a local mold, two compatible Forging Materials, and optionally one Special Forging Material. The mold fixes the item family and item level. The gear requires that level to equip. Metal, wood, and fiber contribute different stats, and their Common, Uncommon, and Rare grades change the quality odds shown before forging.
+
+Every attempt consumes the selected materials. A successful attempt creates an individual item with its own grade, stat bonuses, and upgrade rank. The optional special material guarantees its listed stat on success. Each successful forge can produce any quality from Normal through Unique. Two Common inputs in Ashford give 10% breakage, 28% Normal, 22% Uncommon, 20% Rare, 12% Mythical, 7% Legendary, and 1% Unique. Two Rare inputs there raise Unique to 4% and improve the higher-quality odds overall. Other towns adjust the success chances proportionally to their breakage rate.
+
+| Blacksmith | Mold levels | Breakage |
+| --- | --- | ---: |
+| Brenn, Ashford | 1–5 | 10% |
+| Orla, Greyhaven | 8–13 | 13.33% |
+| Hollis, Rimegate | 21–27 | 16.66% |
+| Cadan, Merewatch | 32–40 | 20% |
+| Iona, Sunward | 42–50 | 23.33% |
+
+Future towns can step through 26.66% and 30%, with a hard cap of 30%. Normal-material rarity affects the quality roll and leaves the town’s breakage rate fixed. Dungeon monsters supply regular Forging Materials, starting in Old Rootcellar. True dungeon bosses and the higher-level field wanderers can drop Special Forging Materials at 35% and 15% respectively. Surplus materials and unequipped forged pieces can be sold in town.
+
 ## Browser saves
 
-Keep one IndexedDB slot. Schema 7 adds spare gear counts, purchases in the current stock window per town, and upgrade ranks for new gear. Schema 6 saves retain their location, allocations, gear, and dungeon progress. Earlier saves retain their items, upgrades, and potion counts when restored to Ashford or North Road.
+Keep one IndexedDB slot. Schema 8 adds Forging Materials, each forged piece’s mold, material mix, quality, and upgrade rank, and currently equipped forged gear. Schema 7 saves retain existing gear, purchases, coins, allocations, and dungeon progress and begin with an empty forging pouch. Older saves retain the progress that their schema recorded.
 
 Save resource changes after each resolved turn. A reload during combat resumes the map with the player’s last committed resources. Selecting the encounter again starts a new fight. **Save and Exit** waits for storage to finish, and replacing an occupied slot requires confirmation.
 
@@ -137,11 +167,8 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 4. In a dungeon, clear a regular encounter and leave. Re-enter before the reset and verify the cleared enemy stays gone. Leave again and re-enter after 18 minutes to verify the full roster returns. Check the same behavior after reloading.
 5. Buy a stocked item, reload to verify the remaining stock, and check a fresh shipment after the next half-hour boundary. Sell a duplicate of an equipped item and verify the equipped copy and its upgrade rank are intact.
 6. Pan and zoom the atlas, allocate from the origin and across branches, and check the effects in battle or on the character sheet.
-7. Follow the route past Cinder Heights to Rimegate. Verify field coverage through level 30, level-appropriate gear and materials, and the Hollow Castellan’s reward. A level-30 player can unlock 30 of the 120 nodes.
-
-## Next milestone
-
-Design forging to create new weapons and armor from materials. The current outfitter upgrades gear the player already owns. Define recipes, unlock requirements, and how forging determines item quality in that milestone.
+7. Clear a few Old Rootcellar encounters, then forge with their materials in Ashford. Check odds, success, breakage, and the special stat, and reload to verify the result.
+8. Follow the route past Storm Crown to Merewatch and Sunward. Verify field coverage through level 50, the Buried Archive reward, and 50 available allocations out of 200 nodes at level 50.
 
 ## Battle art
 

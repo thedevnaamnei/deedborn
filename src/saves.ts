@@ -1,10 +1,11 @@
 import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
 import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
+import { fitsMold, forgeMaterialIds, forgeMaterials, moldFor, moldIds, type ForgeMaterial } from './forge-data'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
-const schemaVersion = 7
+const schemaVersion = 8
 
 export interface SaveRecord {
   schemaVersion: typeof schemaVersion
@@ -13,9 +14,14 @@ export interface SaveRecord {
   character: Character
 }
 
-type OldCharacter = Omit<Character, 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores'> & {
+type ForgingState = Pick<Character, 'forgeMaterials' | 'forgedGear' | 'forgedWeapon' | 'forgedArmor' | 'nextForgeId'>
+type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores'> & {
   checkpoint: Character['checkpoint'] | 'camp'
   scrap: number
+}
+
+function emptyForging(): ForgingState {
+  return { forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1 }
 }
 
 function migrate(stored: OldCharacter, version: number): Character {
@@ -23,6 +29,7 @@ function migrate(stored: OldCharacter, version: number): Character {
   const { scrap, ...previous } = stored
   const character: Character = {
     ...previous,
+    ...emptyForging(),
     checkpoint,
     mapId: checkpoint === 'field' ? 'north-road' : 'ashford',
     lastTown: 'ashford',
@@ -51,6 +58,7 @@ function migrate(stored: OldCharacter, version: number): Character {
 function addGearRanks(character: Character): Character {
   return {
     ...character,
+    ...emptyForging(),
     upgrades: { ...startingUpgrades, ...character.upgrades },
     armorUpgrades: { ...startingArmorUpgrades, ...character.armorUpgrades },
     spareWeapons: {},
@@ -75,6 +83,11 @@ function validateSave(value: unknown): SaveRecord | null {
   let character: Character | undefined
   if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion)) {
     if (save.schemaVersion === schemaVersion) character = save.character as Character
+    else if (save.schemaVersion === 7) {
+      const stored = save.character as Character
+      character = { ...stored, ...emptyForging(), upgrades: { ...startingUpgrades, ...stored.upgrades },
+        armorUpgrades: { ...startingArmorUpgrades, ...stored.armorUpgrades } }
+    }
     else if (save.schemaVersion === 6) character = addGearRanks(save.character as Character)
     else character = migrate(save.character as OldCharacter, save.schemaVersion)
   }
@@ -89,9 +102,9 @@ function validateSave(value: unknown): SaveRecord | null {
     || !Array.isArray(character.learned) || character.learned.length > character.level || new Set(character.learned).size !== character.learned.length
     || !character.learned.every(skill => Object.prototype.hasOwnProperty.call(skills, skill))
     || !weaponIds.includes(character.equipped) || !armorIds.includes(character.armor)
-    || !Array.isArray(character.ownedWeapons) || !character.ownedWeapons.includes(character.equipped) || new Set(character.ownedWeapons).size !== character.ownedWeapons.length
+    || !Array.isArray(character.ownedWeapons) || (!character.forgedWeapon && !character.ownedWeapons.includes(character.equipped)) || new Set(character.ownedWeapons).size !== character.ownedWeapons.length
     || !character.ownedWeapons.every(weapon => weaponIds.includes(weapon))
-    || !Array.isArray(character.ownedArmor) || !character.ownedArmor.includes(character.armor) || new Set(character.ownedArmor).size !== character.ownedArmor.length
+    || !Array.isArray(character.ownedArmor) || (!character.forgedArmor && !character.ownedArmor.includes(character.armor)) || new Set(character.ownedArmor).size !== character.ownedArmor.length
     || !character.ownedArmor.every(armor => armorIds.includes(armor))
     || !validSpares(character.spareWeapons, weaponIds, character.ownedWeapons)
     || !validSpares(character.spareArmor, armorIds, character.ownedArmor)
@@ -107,6 +120,7 @@ function validateSave(value: unknown): SaveRecord | null {
     || !weaponIds.every(id => integerBetween(character.upgrades?.[id], 0, qualities[weapons[id].quality].cap))
     || !armorIds.every(id => integerBetween(character.armorUpgrades?.[id], 0, qualities[armors[id].quality].cap))
     || !materialIds.every(id => integerBetween(character.materials?.[id], 0, max))
+    || !validForging(character)
     || !integerBetween(character.victories, 0, max) || !integerBetween(character.coins, 0, max)
     || !potionIds.every(id => integerBetween(character.potions?.[id], 0, max))
     || !integerBetween(character.vitals?.at, 0, max) || !Number.isFinite(character.vitals.health) || character.vitals.health < 1
@@ -125,6 +139,27 @@ function validClears(id: MapId, cleared: unknown) {
 function validSpares<Id extends string>(counts: Partial<Record<Id, number>>, ids: readonly Id[], owned: readonly Id[]) {
   return Boolean(counts) && Object.entries(counts).every(([id, quantity]) =>
     ids.includes(id as Id) && integerBetween(quantity, 0, Number.MAX_SAFE_INTEGER) && (quantity === 0 || owned.includes(id as Id)))
+}
+
+function validForging(character: Character) {
+  const { forgeMaterials: supplies, forgedGear, forgedWeapon, forgedArmor, nextForgeId, level } = character
+  if (!supplies || Object.entries(supplies).some(([id, count]) =>
+    !forgeMaterialIds.includes(id as ForgeMaterial) || !integerBetween(count, 0, Number.MAX_SAFE_INTEGER))
+    || !integerBetween(nextForgeId, 1, Number.MAX_SAFE_INTEGER) || !Array.isArray(forgedGear)) return false
+  const seen = new Set<string>()
+  for (const gear of forgedGear) {
+    if (!gear || typeof gear.id !== 'string' || !/^f-[1-9]\d*$/.test(gear.id)
+      || !integerBetween(Number(gear.id.slice(2)), 1, nextForgeId - 1) || seen.has(gear.id)
+      || !moldIds.includes(gear.mold) || !Object.prototype.hasOwnProperty.call(qualities, gear.quality)
+      || !integerBetween(gear.rank, 0, qualities[gear.quality].cap)
+      || !Array.isArray(gear.mix) || gear.mix.length !== 2 || !gear.mix.every(id => forgeMaterialIds.includes(id))
+      || !fitsMold(gear.mold, 0, gear.mix[0]) || !fitsMold(gear.mold, 1, gear.mix[1])
+      || (gear.special !== null && (!forgeMaterialIds.includes(gear.special) || forgeMaterials[gear.special].family !== 'special'))) return false
+    seen.add(gear.id)
+  }
+  const validSlot = (id: string | null, kind: 'weapon' | 'armor') =>
+    id === null || forgedGear.some(gear => gear.id === id && moldFor(gear.mold).kind === kind && moldFor(gear.mold).level <= level)
+  return validSlot(forgedWeapon, 'weapon') && validSlot(forgedArmor, 'armor')
 }
 
 function openDatabase(): Promise<IDBDatabase> {

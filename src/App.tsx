@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { Battle } from './Battle'
+import { Blacksmith } from './Blacksmith'
 import { GeneralStore } from './GeneralStore'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, loadGameArt, loadImage, mapArt } from './art'
-import { carryVitals, claimEncounter, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { activeWeapon, carryVitals, claimEncounter, qualities, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { attemptForge } from './forge'
+import { moldFor, type ForgeMaterial, type ForgeMix, type MoldId } from './forge-data'
 import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 
-type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | Checkpoint
+type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | 'smith' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
 type LandscapeOrientation = ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> }
 
@@ -29,6 +32,7 @@ export function App() {
   const [launch, setLaunch] = useState<GameLaunch | null>(null)
   const [hunt, setHunt] = useState<{ character: Character; encounter: Encounter } | null>(null)
   const [inventoryItem, setInventoryItem] = useState<InventoryItem>()
+  const [lastForged, setLastForged] = useState<string | null>(null)
   const [treeBack, setTreeBack] = useState<Screen>('town')
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -133,6 +137,7 @@ export function App() {
       setNotice(message)
       if (destination === 'menu') showMainMenu()
       else if (destination) setScreen(destination)
+      return true
     } catch (error) {
       setError(errorText(error))
       setConflict(error instanceof SaveConflict)
@@ -173,6 +178,14 @@ export function App() {
   function openTree(from: Screen) {
     setTreeBack(from)
     setScreen('tree')
+  }
+
+  async function forge(mold: MoldId, mix: ForgeMix, special: ForgeMaterial | null) {
+    if (!save || operation.current || conflict) return
+    const result = attemptForge(save.character, mold, mix, special)
+    if (!result) return
+    const message = result.gear ? `${qualities[result.gear.quality].name} ${moldFor(mold).name} forged · Saved` : 'The item broke. The selected materials were consumed · Saved'
+    if (await persist(result.character, message)) setLastForged(result.gear?.id ?? null)
   }
 
   if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
@@ -219,7 +232,11 @@ export function App() {
 
   if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onStore={() => { setNotice(''); setScreen('store') }} />
+  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onStore={() => { setNotice(''); setScreen('store') }}
+    onBlacksmith={() => { setNotice(''); setLastForged(null); setScreen('smith') }} />
+
+  if (screen === 'smith' && isTown(save.character.mapId)) return <Blacksmith character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error}
+    conflict={conflict} onForge={forge} onBack={() => setScreen('town')} onInventory={() => openInventory(lastForged ? { kind: 'forged', id: lastForged } : undefined)} onReload={enterMenu} />
 
   if (screen === 'store' && isTown(save.character.mapId)) return <GeneralStore character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error} conflict={conflict}
     onTrade={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory()} onReload={enterMenu} />
@@ -245,7 +262,7 @@ export function App() {
 function Loading({ title, status, error, character, onRetry, onBack }: { title: string; status: string; error: string; character?: Character; onRetry?: () => void; onBack: () => void }) {
   return <main className="loading-screen">
     <section className="paper travel-card">
-      {character ? <AvatarArt avatar={character.avatar} weapon={character.equipped} className="loading-avatar" /> : <div className="seal" aria-hidden="true">D</div>}
+      {character ? <AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="loading-avatar" /> : <div className="seal" aria-hidden="true">D</div>}
       <h1>{title}</h1>
       {error ? <><p role="alert">{error}</p><div className="center-actions"><button className="button" onClick={onBack}>Back</button>{onRetry && <button className="button primary" onClick={onRetry}>Retry</button>}</div></>
         : <><p role="status">{status}</p><div className="loading-track" aria-hidden="true"><i /></div></>}

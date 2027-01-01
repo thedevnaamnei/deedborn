@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { enemyArt, guildHall, guildmaster, mapArt } from './art'
-import type { Character } from './game'
+import { activeWeapon, type Character } from './game'
 import { availableEncounters, dungeonResetRemaining, encounterEnemy, encounterExperience, isDungeon, maps, recommendedFieldLevels, type Encounter, type MapId } from './world-data'
 import { RecoveryMeters, useRecoveredVitals } from './ui'
 
@@ -33,7 +33,7 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
   return <main className="guild-scene" style={{ backgroundImage: `url(${guildHall})` }}>
     <h1 className="map-title">Ashford Guild Hall</h1>
     <div className="guild-stage">
-      <AvatarArt avatar={character.avatar} weapon={character.equipped} className="guild-player" />
+      <AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="guild-player" />
       <img className="guildmaster" src={guildmaster} alt="Guildmaster Elowen" />
     </div>
     <section className="guild-dialogue paper" aria-label="Guild conversation">
@@ -49,7 +49,7 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onReloa
 
 type TravelProps = { onTravel: (destination: MapId) => void }
 
-export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onTravel, onSaveAndExit, onStore }: MapStatusProps & TravelProps & { onGuild: () => void; onStore: () => void }) {
+export function TownMap({ character, busy, error, conflict, notice, onReload, onGuild, onInventory, onTree, onTravel, onSaveAndExit, onStore, onBlacksmith }: MapStatusProps & TravelProps & { onGuild: () => void; onStore: () => void; onBlacksmith: () => void }) {
   const map = maps[character.mapId]
   const locked = busy || conflict
   return <main className={`map-page town-map town-${character.mapId}`} style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
@@ -57,6 +57,7 @@ export function TownMap({ character, busy, error, conflict, notice, onReload, on
     <div className="map-locations" aria-label="Town locations">
       {character.mapId === 'ashford' && <button className="map-marker marker-guild" disabled={locked} onClick={onGuild}><strong>Guild Hall</strong><span>Guildmaster Elowen</span></button>}
       <button className="map-marker marker-outfitter" disabled={locked} onClick={onInventory}><strong>Outfitter</strong><span>Inventory and upgrades</span></button>
+      <button className="map-marker marker-smith" disabled={locked} onClick={onBlacksmith}><strong>Blacksmith</strong><span>Forge equipment</span></button>
       <button className="map-marker marker-store" disabled={locked} onClick={onStore}><strong>General Store</strong><span>Buy and sell</span></button>
       {character.mapId === 'ashford' && <button className="map-marker marker-gate" disabled={locked} onClick={() => onTravel('north-road')}><strong>North Gate</strong><span>Travel to North Road ›</span></button>}
     </div>

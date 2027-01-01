@@ -1,4 +1,5 @@
-import { encounterCoins, encounterExperience, encounterMaterials, type Encounter, type EncounterId, type DungeonId, type DungeonVisit, type MapId, type TownId, type Enemy } from './world-data'
+import { encounterCoins, encounterExperience, encounterMaterials, type Encounter, type EncounterId, type DungeonId, type DungeonVisit, type MapId, type TownId, type Enemy, type EnemyId } from './world-data'
+import { forgeMaterials, forgedModifiers, moldFor, ordinaryMaterials, type ForgedGear, type ForgeMaterial } from './forge-data'
 import type { StoreVisit } from './store'
 
 export const LEVEL_CAP = 99
@@ -68,6 +69,14 @@ export const weapons = {
   glacierStaff: { name: 'Glacier Staff', icon: 'staff', style: 'staff', quality: 'legendary', stats: { power: 42, mana: 14 }, description: 'The blue stone at its tip draws the chill from the air.', spell: { name: 'Frost Lance', cost: 5, bonus: 16 } },
   galeBow: { name: 'Galebend Bow', icon: 'bow', style: 'bow', quality: 'legendary', stats: { power: 48, critChance: 22 }, description: 'A lamination of whitepine and weathered horn.' },
   spireSword: { name: 'Oath of the Spire', icon: 'sword', style: 'sword', quality: 'unique', stats: { power: 53, armor: 11, critChance: 14 }, description: 'The Hollow Castellan’s sword and shield.' },
+  marchSpear: { name: 'Redwater Spear', icon: 'spear', style: 'spear', quality: 'legendary', stats: { power: 55, critChance: 14 }, description: 'A long fen spear on an ironwood shaft.' },
+  copperAxe: { name: 'Copperwood Axe', icon: 'axe', style: 'axe', quality: 'legendary', stats: { power: 62, critChance: 12, critDamage: 35 }, description: 'A broad, copper-bound cutting axe.' },
+  reedStaff: { name: 'Merewood Staff', icon: 'staff', style: 'staff', quality: 'legendary', stats: { power: 58, mana: 18 }, description: 'A riverwood staff bound with green bronze.', spell: { name: 'Reedfire', cost: 5, bonus: 20 } },
+  brassStaff: { name: 'Foundry Heart', icon: 'staff', style: 'staff', quality: 'unique', stats: { power: 68, mana: 19 }, description: 'The foreman’s staff channels the heat of the old foundry.', spell: { name: 'Foundry Flare', cost: 6, bonus: 24 } },
+  sunwardTome: { name: 'Sunward Folio', icon: 'tome', style: 'tome', quality: 'legendary', stats: { power: 73, mana: 22 }, description: 'A bound volume of desert warding spells.', spell: { name: 'Sun Script', cost: 6, bonus: 24 } },
+  citadelBow: { name: 'Citadel Watch Bow', icon: 'bow', style: 'bow', quality: 'legendary', stats: { power: 81, critChance: 24 }, description: 'The bow of an old citadel sentry.' },
+  glassSpear: { name: 'Glasswaste Lance', icon: 'spear', style: 'spear', quality: 'legendary', stats: { power: 77, critChance: 13, critDamage: 25 }, description: 'A desert lance edged with black glass.' },
+  archiveSword: { name: 'Last Archivist’s Oath', icon: 'sword', style: 'sword', quality: 'unique', stats: { power: 91, armor: 14, critChance: 17 }, description: 'The sword and shield entrusted to the Archive Warden.' },
 } as const satisfies Record<string, WeaponDefinition>
 
 export type Weapon = keyof typeof weapons
@@ -86,6 +95,11 @@ export const armors = {
   winterMail: { name: 'Whitepine Mail', quality: 'legendary', stats: { health: 32, armor: 13 }, description: 'Heavy winter wool under overlapping rings.' },
   glacierPlate: { name: 'Glacier Plate', quality: 'legendary', stats: { health: 38, armor: 15 }, description: 'Ice-blue steel fitted over a padded liner.' },
   spireMantle: { name: 'Mantle of the Castellan', quality: 'unique', stats: { health: 43, armor: 19, mana: 8 }, description: 'The mantle of the last keeper of Hollow Spire.' },
+  marchMail: { name: 'Merewatch Mail', quality: 'legendary', stats: { health: 44, armor: 19 }, description: 'Mail bound with rust-resistant bronze.' },
+  brassPlate: { name: 'Foundry Plate', quality: 'legendary', stats: { health: 50, armor: 22 }, description: 'Heat-darkened plates of foundry steel.' },
+  sunCoat: { name: 'Sunward Coat', quality: 'legendary', stats: { health: 56, armor: 25, mana: 8 }, description: 'Pale fiber quilted over resilient desert steel.' },
+  sunLamellar: { name: 'Sunward Lamellar', quality: 'legendary', stats: { health: 49, armor: 28 }, description: 'Overlapping steel scales keep the sand out.' },
+  archivePlate: { name: 'Archive Warden’s Plate', quality: 'unique', stats: { health: 64, armor: 30, mana: 9 }, description: 'A suit of plate stamped with the archive seal.' },
 } as const satisfies Record<string, { name: string; quality: Quality; stats: Partial<Stats>; description: string }>
 
 export type Armor = keyof typeof armors
@@ -93,7 +107,10 @@ export const armorIds = Object.keys(armors) as Armor[]
 export const startingArmor: Armor[] = ['jerkin', 'coat']
 export const startingArmorUpgrades = Object.fromEntries(armorIds.map(id => [id, 0])) as Record<Armor, number>
 export type GearItem = { kind: 'weapon'; id: Weapon } | { kind: 'armor'; id: Armor }
-export type LootItem = GearItem | { kind: 'potion'; id: Potion }
+export type ForgedItem = { kind: 'forged'; id: string }
+export type EquipmentItem = GearItem | ForgedItem
+type ForgeSupply = { kind: 'forgeMaterial'; id: ForgeMaterial }
+export type LootItem = GearItem | { kind: 'potion'; id: Potion } | (ForgeSupply & { count: number })
 
 export const materialNames = { scrap: 'Iron Scrap', resin: 'Briar Resin', slate: 'Quarry Slate', silver: 'Crypt Silver', glass: 'Ember Glass', core: 'Vault Core' } as const
 export type Material = keyof typeof materialNames
@@ -130,9 +147,10 @@ export const potionIds = Object.keys(potions) as Potion[]
 export const startingPotions = Object.fromEntries(potionIds.map(id => [id, id === 'smallHealth' || id === 'smallMana' ? 1 : 0])) as Record<Potion, number>
 export const STARTING_COINS = 4
 
-export type InventoryItem = LootItem | { kind: 'material'; id: Material }
+export type InventoryItem = EquipmentItem | ForgeSupply | { kind: 'potion'; id: Potion } | { kind: 'material'; id: Material }
 
 export function lootDetails(item: LootItem) {
+  if (item.kind === 'forgeMaterial') return { ...forgeMaterials[item.id], icon: 'scrap' as const }
   return item.kind === 'weapon' ? weapons[item.id] : item.kind === 'armor' ? { ...armors[item.id], icon: 'shield' as const } : potions[item.id]
 }
 export type SkillAction = 'strike' | 'brace' | 'bash' | 'cast' | 'mend' | 'kindle' | 'trip'
@@ -269,6 +287,86 @@ export const skills = {
   pinpoint: { name: 'Pinpoint', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
   threadNeedle: { name: 'Thread the Needle', type: 'Stat', description: '+7 percentage points to critical chance', stats: { critChance: 7 } },
   closingShot: { name: 'Closing Shot', type: 'Stat', description: '+20 percentage points to critical damage', stats: { critDamage: 20 } },
+  stoneStance: { name: 'Stone Stance', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  barkGuard: { name: 'Bark Guard', type: 'Stat', description: '+10 Max Health', stats: { health: 10 } },
+  linkedRings: { name: 'Linked Rings', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  bucklerGrip: { name: 'Buckler Grip', type: 'Stat', description: '+1 Armor', stats: { armor: 1 } },
+  strongBack: { name: 'Strong Back', type: 'Stat', description: '+12 Max Health', stats: { health: 12 } },
+  shieldStrap: { name: 'Shield Strap', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  quenchedPlate: { name: 'Quenched Plate', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  towerGuard: { name: 'Tower Guard', type: 'Stat', description: '+14 Max Health', stats: { health: 14 } },
+  outerRampart: { name: 'Outer Rampart', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  wovenLiner: { name: 'Woven Liner', type: 'Stat', description: '+11 Max Health', stats: { health: 11 } },
+  castRivets: { name: 'Cast Rivets', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  wallBracing: { name: 'Wall Bracing', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  broadFrame: { name: 'Broad Frame', type: 'Stat', description: '+12 Max Health', stats: { health: 12 } },
+  steelPanels: { name: 'Steel Panels', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  citadelWard: { name: 'Citadel Ward', type: 'Stat', description: '+3 Armor', stats: { armor: 3 } },
+  stoneBastion: { name: 'Stone Bastion', type: 'Stat', description: '+14 Max Health', stats: { health: 14 } },
+  temperedTang: { name: 'Tempered Tang', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  weightedHilt: { name: 'Weighted Hilt', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  honedPoint: { name: 'Honed Point', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  lowCut: { name: 'Low Cut', type: 'Stat', description: '+15 percentage points to critical damage', stats: { critDamage: 15 } },
+  swiftCleave: { name: 'Swift Cleave', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  wedgeStrike: { name: 'Wedge Strike', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  bevel: { name: 'Bevel', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  cleanBreak: { name: 'Clean Break', type: 'Stat', description: '+17 percentage points to critical damage', stats: { critDamage: 17 } },
+  steeledGrip: { name: 'Steeled Grip', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  longBlade: { name: 'Long Blade', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  sharpPoint: { name: 'Sharp Point', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  openWound: { name: 'Open Wound', type: 'Stat', description: '+16 percentage points to critical damage', stats: { critDamage: 16 } },
+  smithsReach: { name: 'Smith’s Reach', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  strongSwing: { name: 'Strong Swing', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  heavyEdge: { name: 'Heavy Edge', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  keenerSteel: { name: 'Keener Steel', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  highPerch: { name: 'High Perch', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  quietFeet: { name: 'Quiet Feet', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  wornTread: { name: 'Worn Tread', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  farAim: { name: 'Far Aim', type: 'Stat', description: '+15 percentage points to critical damage', stats: { critDamage: 15 } },
+  quickNock: { name: 'Quick Nock', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  sightLine: { name: 'Sight Line', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  sharpRelease: { name: 'Sharp Release', type: 'Stat', description: '+17 percentage points to critical damage', stats: { critDamage: 17 } },
+  steadyStep: { name: 'Steady Step', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  fletching: { name: 'Fletching', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  quiverReach: { name: 'Quiver Reach', type: 'Stat', description: '+5 percentage points to critical chance', stats: { critChance: 5 } },
+  stoneTread: { name: 'Stone Tread', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  longShot: { name: 'Long Shot', type: 'Stat', description: '+16 percentage points to critical damage', stats: { critDamage: 16 } },
+  sightMark: { name: 'Sight Mark', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  sureDraw: { name: 'Sure Draw', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  farSight: { name: 'Far Sight', type: 'Stat', description: '+6 percentage points to critical chance', stats: { critChance: 6 } },
+  cleanRelease: { name: 'Clean Release', type: 'Stat', description: '+18 percentage points to critical damage', stats: { critDamage: 18 } },
+  sparkWell: { name: 'Spark Well', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  coalTongs: { name: 'Coal Tongs', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  openVent: { name: 'Open Vent', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  bellowsGrip: { name: 'Bellows Grip', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  emberbed: { name: 'Emberbed', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  stoneKiln: { name: 'Stone Kiln', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  brightAsh: { name: 'Bright Ash', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  warmCoals: { name: 'Warm Coals', type: 'Stat', description: '+7 Max Mana', stats: { mana: 7 } },
+  openHearth: { name: 'Open Hearth', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  ironBellows: { name: 'Iron Bellows', type: 'Stat', description: '+2 Attack Power', stats: { power: 2 } },
+  kilnVent: { name: 'Kiln Vent', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  emberFlue: { name: 'Ember Flue', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  coalBasket: { name: 'Coal Basket', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  deepHearth: { name: 'Deep Hearth', type: 'Stat', description: '+7 Max Mana', stats: { mana: 7 } },
+  crownFlame: { name: 'Crown Flame', type: 'Stat', description: '+3 Attack Power', stats: { power: 3 } },
+  lastEmber: { name: 'Last Ember', type: 'Stat', description: '+8 Max Mana', stats: { mana: 8 } },
+  herbBundle: { name: 'Herb Bundle', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  bandageRoll: { name: 'Bandage Roll', type: 'Stat', description: '+9 Max Health', stats: { health: 9 } },
+  coldTonic: { name: 'Cold Tonic', type: 'Stat', description: '+5 Max Mana', stats: { mana: 5 } },
+  woolLining: { name: 'Wool Lining', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  warmBroth: { name: 'Warm Broth', type: 'Stat', description: '+11 Max Health', stats: { health: 11 } },
+  deepFlask: { name: 'Deep Flask', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  trailRest: { name: 'Trail Rest', type: 'Stat', description: '+12 Max Health', stats: { health: 12 } },
+  waterSkin: { name: 'Water Skin', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  driedRoots: { name: 'Dried Roots', type: 'Stat', description: '+10 Max Health', stats: { health: 10 } },
+  restfulMeal: { name: 'Restful Meal', type: 'Stat', description: '+11 Max Health', stats: { health: 11 } },
+  rootTonic: { name: 'Root Tonic', type: 'Stat', description: '+6 Max Mana', stats: { mana: 6 } },
+  wovenCoat: { name: 'Woven Coat', type: 'Stat', description: '+2 Armor', stats: { armor: 2 } },
+  herbalBrew: { name: 'Herbal Brew', type: 'Stat', description: '+12 Max Health', stats: { health: 12 } },
+  fullFlask: { name: 'Full Flask', type: 'Stat', description: '+7 Max Mana', stats: { mana: 7 } },
+  campHearth: { name: 'Camp Hearth', type: 'Stat', description: '+13 Max Health', stats: { health: 13 } },
+  pureWater: { name: 'Pure Water', type: 'Stat', description: '+8 Max Mana', stats: { mana: 8 } },
 } as const
 
 export type Skill = keyof typeof skills
@@ -312,6 +410,41 @@ export const skillLinks: readonly (readonly [SkillPoint, SkillPoint])[] = [
   ['quickstep', 'marksman'], ['marksman', 'falconEye'], ['falconEye', 'grounded'], ['grounded', 'nimble'],
   ['nimble', 'sureStrike'], ['sharpEye', 'nimbleStep'], ['nimbleStep', 'ranging'], ['ranging', 'cleanShot'],
   ['cleanShot', 'highGround'], ['highGround', 'pinpoint'], ['pinpoint', 'threadNeedle'], ['threadNeedle', 'closingShot'],
+  ['highWall', 'stoneStance'], ['oakFrame', 'barkGuard'], ['stoutRings', 'linkedRings'], ['redoubt', 'bucklerGrip'],
+  ['stoneFrame', 'strongBack'], ['standReady', 'shieldStrap'], ['keeperPlate', 'quenchedPlate'], ['watchtower', 'towerGuard'],
+  ['stoneStance', 'barkGuard'], ['outerRampart', 'wovenLiner'], ['stoneStance', 'outerRampart'], ['barkGuard', 'linkedRings'],
+  ['wovenLiner', 'castRivets'], ['linkedRings', 'bucklerGrip'], ['castRivets', 'wallBracing'], ['linkedRings', 'castRivets'],
+  ['bucklerGrip', 'strongBack'], ['wallBracing', 'broadFrame'], ['strongBack', 'shieldStrap'], ['broadFrame', 'steelPanels'],
+  ['shieldStrap', 'quenchedPlate'], ['steelPanels', 'citadelWard'], ['shieldStrap', 'steelPanels'], ['quenchedPlate', 'towerGuard'],
+  ['citadelWard', 'stoneBastion'], ['towerGuard', 'stoneBastion'], ['stoneBastion', 'steeledGrip'],
+  ['weaponGrip', 'temperedTang'], ['steelPoint', 'weightedHilt'], ['grindingStone', 'honedPoint'], ['deepCut', 'lowCut'],
+  ['bladeMark', 'swiftCleave'], ['keenBite', 'wedgeStrike'], ['cleavingEdge', 'bevel'], ['masterStroke', 'cleanBreak'],
+  ['temperedTang', 'weightedHilt'], ['steeledGrip', 'longBlade'], ['temperedTang', 'steeledGrip'], ['weightedHilt', 'honedPoint'],
+  ['longBlade', 'sharpPoint'], ['honedPoint', 'lowCut'], ['sharpPoint', 'openWound'], ['honedPoint', 'sharpPoint'],
+  ['lowCut', 'swiftCleave'], ['openWound', 'smithsReach'], ['swiftCleave', 'wedgeStrike'], ['smithsReach', 'strongSwing'],
+  ['wedgeStrike', 'bevel'], ['strongSwing', 'heavyEdge'], ['wedgeStrike', 'strongSwing'], ['bevel', 'cleanBreak'],
+  ['heavyEdge', 'keenerSteel'], ['cleanBreak', 'keenerSteel'], ['keenerSteel', 'fletching'],
+  ['sharpEye', 'highPerch'], ['nimbleStep', 'quietFeet'], ['ranging', 'wornTread'], ['cleanShot', 'farAim'],
+  ['highGround', 'quickNock'], ['pinpoint', 'sightLine'], ['threadNeedle', 'sharpRelease'], ['closingShot', 'steadyStep'],
+  ['highPerch', 'quietFeet'], ['fletching', 'quiverReach'], ['highPerch', 'fletching'], ['quietFeet', 'wornTread'],
+  ['quiverReach', 'stoneTread'], ['wornTread', 'farAim'], ['stoneTread', 'longShot'], ['wornTread', 'stoneTread'],
+  ['farAim', 'quickNock'], ['longShot', 'sightMark'], ['quickNock', 'sightLine'], ['sightMark', 'sureDraw'],
+  ['sightLine', 'sharpRelease'], ['sureDraw', 'farSight'], ['sightLine', 'sureDraw'], ['sharpRelease', 'steadyStep'],
+  ['farSight', 'cleanRelease'], ['steadyStep', 'cleanRelease'], ['cleanRelease', 'openHearth'],
+  ['emberCache', 'sparkWell'], ['whiteFlame', 'coalTongs'], ['livingCoal', 'openVent'], ['kilncraft', 'bellowsGrip'],
+  ['hotHearth', 'emberbed'], ['bellows', 'stoneKiln'], ['burningReed', 'brightAsh'], ['ashFuel', 'warmCoals'],
+  ['sparkWell', 'coalTongs'], ['openHearth', 'ironBellows'], ['sparkWell', 'openHearth'], ['coalTongs', 'openVent'],
+  ['ironBellows', 'kilnVent'], ['openVent', 'bellowsGrip'], ['kilnVent', 'emberFlue'], ['openVent', 'kilnVent'],
+  ['bellowsGrip', 'emberbed'], ['emberFlue', 'coalBasket'], ['emberbed', 'stoneKiln'], ['coalBasket', 'deepHearth'],
+  ['stoneKiln', 'brightAsh'], ['deepHearth', 'crownFlame'], ['stoneKiln', 'deepHearth'], ['brightAsh', 'warmCoals'],
+  ['crownFlame', 'lastEmber'], ['warmCoals', 'lastEmber'], ['lastEmber', 'driedRoots'],
+  ['stillwater', 'herbBundle'], ['evergreen', 'bandageRoll'], ['trailTonic', 'coldTonic'], ['coldSpring', 'woolLining'],
+  ['wildRoots', 'warmBroth'], ['apothecaryLore', 'deepFlask'], ['hearthMeal', 'trailRest'], ['restfulCamp', 'waterSkin'],
+  ['herbBundle', 'bandageRoll'], ['driedRoots', 'restfulMeal'], ['herbBundle', 'driedRoots'], ['bandageRoll', 'coldTonic'],
+  ['restfulMeal', 'rootTonic'], ['coldTonic', 'woolLining'], ['rootTonic', 'wovenCoat'], ['coldTonic', 'rootTonic'],
+  ['woolLining', 'warmBroth'], ['wovenCoat', 'herbalBrew'], ['warmBroth', 'deepFlask'], ['herbalBrew', 'fullFlask'],
+  ['deepFlask', 'trailRest'], ['fullFlask', 'campHearth'], ['deepFlask', 'fullFlask'], ['trailRest', 'waterSkin'],
+  ['campHearth', 'pureWater'], ['waterSkin', 'pureWater'], ['pureWater', 'outerRampart'],
 ]
 
 export interface Character {
@@ -326,6 +459,11 @@ export interface Character {
   spareWeapons: Partial<Record<Weapon, number>>
   spareArmor: Partial<Record<Armor, number>>
   stores: Partial<Record<TownId, StoreVisit>>
+  forgeMaterials: Partial<Record<ForgeMaterial, number>>
+  forgedGear: ForgedGear[]
+  forgedWeapon: string | null
+  forgedArmor: string | null
+  nextForgeId: number
   armor: Armor
   upgrades: Record<Weapon, number>
   armorUpgrades: Record<Armor, number>
@@ -344,10 +482,17 @@ export interface Character {
 export function createCharacter(name: string, avatar: Avatar): Character {
   return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, armorUpgrades: { ...startingArmorUpgrades }, materials: { ...startingMaterials }, mapId: 'ashford', lastTown: 'ashford', dungeons: {}, victories: 0, cleared: [], checkpoint: 'guild',
     coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {},
+    forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1,
     vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
 
-export function stats(character: Character, weapon: Weapon = character.equipped) {
+export function activeWeapon(character: Character): Weapon {
+  const forged = character.forgedGear.find(item => item.id === character.forgedWeapon)
+  const mold = forged && moldFor(forged.mold)
+  return mold && mold.kind === 'weapon' ? mold.weapon : character.equipped
+}
+
+export function stats(character: Character, weapon?: Weapon) {
   const levelBonus = character.level - 1
   const result = { ...baseStats, health: baseStats.health + 2 * levelBonus, mana: baseStats.mana + Math.floor(levelBonus / 2),
     power: baseStats.power + Math.floor(levelBonus / 2), armor: baseStats.armor + Math.floor(levelBonus / 5) }
@@ -355,7 +500,15 @@ export function stats(character: Character, weapon: Weapon = character.equipped)
     const node = skills[skill]
     return 'stats' in node ? [node.stats] : []
   })
-  const modifiers: Partial<Stats>[] = [weapons[weapon].stats, armors[character.armor].stats, { power: character.upgrades[weapon] * 2, armor: character.armorUpgrades[character.armor] }, ...statNodes]
+  const forgedWeapon = weapon === undefined ? character.forgedGear.find(item => item.id === character.forgedWeapon) : undefined
+  const forgedArmor = character.forgedGear.find(item => item.id === character.forgedArmor)
+  const weaponId = weapon ?? character.equipped
+  const modifiers: Partial<Stats>[] = [
+    forgedWeapon ? forgedModifiers(forgedWeapon) : weapons[weaponId].stats,
+    forgedArmor ? forgedModifiers(forgedArmor) : armors[character.armor].stats,
+    { power: (forgedWeapon?.rank ?? character.upgrades[weaponId]) * 2, armor: forgedArmor?.rank ?? character.armorUpgrades[character.armor] },
+    ...statNodes,
+  ]
   for (const modifier of modifiers) {
     for (const key of Object.keys(modifier) as (keyof Stats)[]) result[key] += modifier[key] ?? 0
   }
@@ -409,7 +562,7 @@ export function weaponSpell(weapon: Weapon) {
 
 export function actionName(character: Character, action: Action) {
   if (isPotion(action)) return potions[action].name
-  return action === 'cast' ? weaponSpell(character.equipped)?.name ?? actions.cast.name : actions[action].name
+  return action === 'cast' ? weaponSpell(activeWeapon(character))?.name ?? actions.cast.name : actions[action].name
 }
 
 export function isPotion(action: Action): action is Potion {
@@ -459,16 +612,51 @@ export function gearQuality(item: GearItem) {
   return qualities[item.kind === 'weapon' ? weapons[item.id].quality : armors[item.id].quality]
 }
 
-export function upgradeCost(character: Character, item: GearItem) {
-  const rank = gearRank(character, item)
-  return rank < gearQuality(item).cap ? { id: upgradeMaterials[rank], count: rank ? 2 : 1 } : null
+export function equipmentInfo(character: Character, item: EquipmentItem) {
+  if (item.kind === 'forged') {
+    const forged = character.forgedGear.find(gear => gear.id === item.id)
+    if (!forged) return undefined
+    const mold = moldFor(forged.mold)
+    return { kind: mold.kind, name: mold.name, icon: mold.kind === 'weapon' ? weapons[mold.weapon].icon : 'shield' as const,
+      quality: forged.quality, rank: forged.rank, level: mold.level, stats: forgedModifiers(forged),
+      description: forged.special ? `Forged with ${forgeMaterials[forged.special].name}.` : 'Forged at a town blacksmith.' }
+  }
+  const gear = item.kind === 'weapon' ? weapons[item.id] : { ...armors[item.id], icon: 'shield' as const }
+  return { ...gear, kind: item.kind, rank: gearRank(character, item), level: 1 }
 }
 
-export function upgradeGear(character: Character, item: GearItem): Character {
-  const owned = item.kind === 'weapon' ? character.ownedWeapons.includes(item.id) : character.ownedArmor.includes(item.id)
+export function upgradeCost(character: Character, item: EquipmentItem) {
+  const gear = equipmentInfo(character, item)
+  if (!gear || gear.rank >= qualities[gear.quality].cap) return null
+  return { id: upgradeMaterials[gear.rank], count: gear.rank ? 2 : 1 }
+}
+
+export function equipmentCount(character: Character, item: EquipmentItem) {
+  return item.kind === 'forged' ? Number(character.forgedGear.some(gear => gear.id === item.id)) : gearCount(character, item)
+}
+
+export function equippedItem(character: Character, kind: 'weapon' | 'armor'): EquipmentItem {
+  const forged = kind === 'weapon' ? character.forgedWeapon : character.forgedArmor
+  if (forged) return { kind: 'forged', id: forged }
+  return kind === 'weapon' ? { kind, id: character.equipped } : { kind, id: character.armor }
+}
+
+export function equipItem(character: Character, item: EquipmentItem): Character {
+  const gear = equipmentInfo(character, item)
+  if (!gear || gear.level > character.level || !equipmentCount(character, item)) return character
+  if (item.kind === 'weapon') return { ...character, equipped: item.id, forgedWeapon: null }
+  if (item.kind === 'armor') return { ...character, armor: item.id, forgedArmor: null }
+  return gear.kind === 'weapon' ? { ...character, forgedWeapon: item.id } : { ...character, forgedArmor: item.id }
+}
+
+export function upgradeGear(character: Character, item: EquipmentItem): Character {
   const cost = upgradeCost(character, item)
-  if (!owned || !cost || character.materials[cost.id] < cost.count) return character
+  if (!equipmentCount(character, item) || !cost || character.materials[cost.id] < cost.count) return character
   const materials = { ...character.materials, [cost.id]: character.materials[cost.id] - cost.count }
+  if (item.kind === 'forged') {
+    const forgedGear = character.forgedGear.map(gear => gear.id === item.id ? { ...gear, rank: gear.rank + 1 } : gear)
+    return { ...character, materials, forgedGear }
+  }
   const rank = gearRank(character, item) + 1
   return item.kind === 'weapon'
     ? { ...character, materials, upgrades: { ...character.upgrades, [item.id]: rank } }
@@ -486,12 +674,14 @@ export function claimEncounter(character: Character, encounter: Encounter, loot?
   let rewarded = character
   const potions = { ...character.potions }
   const materials = { ...character.materials }
+  const forging = { ...character.forgeMaterials }
   for (const { id, count } of encounterMaterials(encounter)) materials[id] += count
   for (const item of loot ?? rollEncounterLoot(encounter)) {
     if (item.kind === 'potion') potions[item.id]++
+    else if (item.kind === 'forgeMaterial') forging[item.id] = (forging[item.id] ?? 0) + item.count
     else rewarded = receiveGear(rewarded, item)
   }
-  return { ...rewarded, level, xp: level === LEVEL_CAP ? 0 : xp, materials, potions, coins: character.coins + encounterCoins(encounter),
+  return { ...rewarded, level, xp: level === LEVEL_CAP ? 0 : xp, materials, potions, forgeMaterials: forging, coins: character.coins + encounterCoins(encounter),
     victories: character.victories + 1, cleared: [...character.cleared, encounter.id] }
 }
 
@@ -500,6 +690,12 @@ const trollLoot = [
   { chance: .18, item: { kind: 'armor', id: 'ironbark' } },
   { chance: .08, item: { kind: 'weapon', id: 'maul' } },
 ] as const
+
+const specialByEnemy: Record<EnemyId, ForgeMaterial> = {
+  goblin: 'emberPearl', troll: 'mossHeart', wolf: 'mossHeart', stone: 'wardstone', wisp: 'spiritThread',
+  knight: 'emberPearl', rimewolf: 'mossHeart', warden: 'wardstone', revenant: 'windglass',
+  stalker: 'mossHeart', sentinel: 'wardstone', sunRevenant: 'windglass',
+}
 
 export function rollEncounterLoot(encounter: Encounter, random = Math.random): LootItem[] {
   const boss = encounter.bossReward
@@ -510,6 +706,19 @@ export function rollEncounterLoot(encounter: Encounter, random = Math.random): L
     const roll = random()
     if (roll < .005) loot.push({ kind: 'potion', id: 'perfectHealth' })
     else if (roll < .01) loot.push({ kind: 'potion', id: 'perfectMana' })
+  }
+  const source = encounter.forgeDrop
+  if (source) {
+    const grade = source.tier === 3 ? 2 : 1
+    loot.push({ kind: 'forgeMaterial', id: ordinaryMaterials[grade][source.slot], count: boss ? 2 : 1 })
+    const roll = random()
+    const extra = source.tier === 1 ? (roll < .08 ? 2 : null)
+      : source.tier === 2 ? (roll < .05 ? 3 : roll < .35 ? 2 : null)
+      : roll < .24 ? 3 : null
+    if (extra) loot.push({ kind: 'forgeMaterial', id: ordinaryMaterials[extra][source.slot], count: 1 })
+  }
+  if ((boss || encounter.wanderer) && random() < (boss ? .35 : .15)) {
+    loot.push({ kind: 'forgeMaterial', id: specialByEnemy[encounter.enemy], count: 1 })
   }
   return loot
 }
@@ -549,7 +758,7 @@ export function startBattle(character: Character, enemy: Enemy, now = Date.now()
 const learnedActions = ['brace', 'bash', 'mend', 'kindle', 'trip'] as const
 
 export function availableActions(character: Character): Action[] {
-  const weaponActions: Action[] = weaponSpell(character.equipped) ? ['strike', 'cast'] : ['strike']
+  const weaponActions: Action[] = weaponSpell(activeWeapon(character)) ? ['strike', 'cast'] : ['strike']
   return [...weaponActions, ...learnedActions.filter(skill => character.learned.includes(skill)), ...potionIds.filter(id => character.potions[id] > 0)]
 }
 
@@ -564,13 +773,13 @@ export function actionDetails(character: Character, battle: BattleState, action:
   }
   if (action === 'strike') return `Deal ${power} damage.`
   if (action === 'cast') {
-    const spell = weaponSpell(character.equipped)
+    const spell = weaponSpell(activeWeapon(character))
     if (!spell) return 'Equip a staff or tome to cast.'
     return `Deal ${power + spell.bonus} damage for ${spell.cost} mana.${battle.mana < spell.cost ? ' You need more mana.' : ''}`
   }
   if (action === 'trip') return skills.trip.description
   if (action === 'mend' || action === 'kindle') return `${skills[action].description}${battle.mana < 3 ? ' You need more mana.' : ''}`
-  if (weapons[character.equipped].style !== 'sword') return 'Equip Sword & Shield to use this skill.'
+  if (weapons[activeWeapon(character)].style !== 'sword') return 'Equip Sword & Shield to use this skill.'
   if (action === 'brace') return skills.brace.description
   if (battle.turn < battle.bashReady) return `Ready in ${battle.bashReady - battle.turn} turn${battle.bashReady - battle.turn === 1 ? '' : 's'}.`
   return `Deal ${power + 2} damage. A previous block also weakens the enemy’s next hit.`
@@ -583,9 +792,9 @@ export function canUseAction(character: Character, battle: BattleState, action: 
     return battle.potions[action] > 0 && ('turns' in effect || battle[effect.kind] < stats(character)[effect.kind])
   }
   if (action === 'strike' || action === 'trip') return true
-  if (action === 'cast') return battle.mana >= (weaponSpell(character.equipped)?.cost ?? Infinity)
+  if (action === 'cast') return battle.mana >= (weaponSpell(activeWeapon(character))?.cost ?? Infinity)
   if (action === 'mend' || action === 'kindle') return battle.mana >= 3
-  return weapons[character.equipped].style === 'sword' && (action !== 'bash' || battle.turn >= battle.bashReady)
+  return weapons[activeWeapon(character)].style === 'sword' && (action !== 'bash' || battle.turn >= battle.bashReady)
 }
 
 export function playTurn(character: Character, enemy: Enemy, battle: BattleState, action: Action, random = Math.random): BattleState {
@@ -620,7 +829,7 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     next.burn = 2 + (learned('embers') ? 1 : 0)
     note('player', 'Kindle deals 4 damage and sets the enemy alight.')
   } else {
-    const spell = action === 'cast' ? weaponSpell(character.equipped) : undefined
+    const spell = action === 'cast' ? weaponSpell(activeWeapon(character)) : undefined
     const opening = !spell && !battle.opened && learned('steady') ? 3 : 0
     const momentum = action === 'strike' && battle.lastAction === 'strike' && learned('momentum') ? 2 : 0
     const bashBonus = action === 'bash' ? 2 + (battle.blockedLast && learned('counter') ? 4 : 0) : 0
