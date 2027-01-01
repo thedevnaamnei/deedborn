@@ -23,7 +23,7 @@ Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each thr
 
 ## Post-release progression
 
-The first full release uses the level-99 cap and the four-nodes-per-point rule above. In the planned expansion, reaching level 100 closes spending on this tree. Choosing a patron at the Ancient Temple unlocks that god’s tree at three nodes per patron point and raises the character cap to 250. [Ancient Temple and patron progression](post-release-expansion.md)
+The first full release uses the level-99 cap and the four-nodes-per-point rule above. In the expansion, defeating the Temple Guardian advances the player to level 100 and closes spending on the original tree. Choosing a patron advances the player to level 101, unlocks that god’s tree at three nodes per patron point, and opens progression to level 250. [Ancient Temple and patron progression](post-release-expansion.md)
 
 ## Allocation and combat
 

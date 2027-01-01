@@ -11,6 +11,10 @@ Each town has a mayor who offers quests for its nearby fields and dungeons. Clic
 | Mayor Nahla | Sunward | 43–47 |
 | Guildmaster Elowen | Ashford Guild Hall | 1–50 |
 
+## Main story plan
+
+The current demo offers guild and town assignments. The planned main quest spans the launch campaign and concludes in the post-release Ancient Temple chapter. At level 99, the temple quest sends the player through several encounters with XP paused. The Temple Guardian victory grants level 100, and the choice of a god grants level 101 and a permanent blessing. The choice completes the main quest and opens the expansion maps and towns. [Ancient Temple finale](post-release-expansion.md#main-story-finale)
+
 ## Accepting and finishing quests
 
 - Players can see and accept quests at their current level or below. Higher-level assignments are hidden until the player reaches their level. Players can hold several quests, including more than one from the same NPC.
