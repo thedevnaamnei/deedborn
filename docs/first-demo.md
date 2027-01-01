@@ -8,6 +8,8 @@ Install Node.js 24, run `npm ci`, then start the dev server with `npm run dev`. 
 
 The browser is the first desktop and mobile target. Windows, Linux, and Android launchers are future options. A half-burned travel atlas and recovered field manuals are campaign ideas for later development.
 
+The level-99 release plans an [Install Deedborn option](main-story.md#installable-browser-app) for standalone play from the same GitHub Pages site.
+
 ## Screen flow
 
 ```mermaid
