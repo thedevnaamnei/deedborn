@@ -1,6 +1,7 @@
 import { encounterCoins, encounterExperience, encounterMaterials, type Encounter, type EncounterId, type DungeonId, type DungeonVisit, type MapId, type TownId, type Enemy, type EnemyId } from './world-data'
 import { forgeMaterials, forgedModifiers, moldFor, ordinaryMaterials, type ForgedGear, type ForgeMaterial } from './forge-data'
 import type { StoreVisit } from './store'
+import { npcTown, questFor, questReward, recordQuestVictory, type QuestId, type QuestJournal, type QuestNpc } from './quests'
 
 export const LEVEL_CAP = 99
 
@@ -477,11 +478,12 @@ export interface Character {
   victories: number
   cleared: EncounterId[]
   checkpoint: Checkpoint
+  quests: QuestJournal
 }
 
 export function createCharacter(name: string, avatar: Avatar): Character {
   return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, armorUpgrades: { ...startingArmorUpgrades }, materials: { ...startingMaterials }, mapId: 'ashford', lastTown: 'ashford', dungeons: {}, victories: 0, cleared: [], checkpoint: 'guild',
-    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {},
+    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {}, quests: {},
     forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1,
     vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
@@ -663,14 +665,27 @@ export function upgradeGear(character: Character, item: EquipmentItem): Characte
     : { ...character, materials, armorUpgrades: { ...character.armorUpgrades, [item.id]: rank } }
 }
 
-export function claimEncounter(character: Character, encounter: Encounter, loot?: readonly LootItem[]): Character {
-  if (character.cleared.includes(encounter.id)) return character
+function experienceAfter(character: Character, reward: number) {
   let { level, xp } = character
-  if (level < LEVEL_CAP) xp += encounterExperience(encounter)
+  if (level < LEVEL_CAP) xp += reward
   while (level < LEVEL_CAP && xp >= xpForLevel(level)) {
     xp -= xpForLevel(level)
     level++
   }
+  return { level, xp: level === LEVEL_CAP ? 0 : xp }
+}
+
+export function turnInQuest(character: Character, npc: QuestNpc, id: QuestId): Character {
+  const quest = questFor(id)
+  const progress = character.quests[id]
+  if (character.mapId !== npcTown(npc) || quest.recipient !== npc || !progress || progress.completed || progress.count !== quest.count) return character
+  const reward = questReward(id)
+  return { ...character, ...experienceAfter(character, reward.xp), coins: character.coins + reward.coins,
+    quests: { ...character.quests, [id]: { ...progress, completed: true } } }
+}
+
+export function claimEncounter(character: Character, encounter: Encounter, loot?: readonly LootItem[]): Character {
+  if (character.cleared.includes(encounter.id)) return character
   let rewarded = character
   const potions = { ...character.potions }
   const materials = { ...character.materials }
@@ -681,8 +696,8 @@ export function claimEncounter(character: Character, encounter: Encounter, loot?
     else if (item.kind === 'forgeMaterial') forging[item.id] = (forging[item.id] ?? 0) + item.count
     else rewarded = receiveGear(rewarded, item)
   }
-  return { ...rewarded, level, xp: level === LEVEL_CAP ? 0 : xp, materials, potions, forgeMaterials: forging, coins: character.coins + encounterCoins(encounter),
-    victories: character.victories + 1, cleared: [...character.cleared, encounter.id] }
+  return { ...rewarded, ...experienceAfter(character, encounterExperience(encounter)), materials, potions, forgeMaterials: forging, coins: character.coins + encounterCoins(encounter),
+    victories: character.victories + 1, cleared: [...character.cleared, encounter.id], quests: recordQuestVictory(character.quests, character.mapId, encounter) }
 }
 
 const trollLoot = [

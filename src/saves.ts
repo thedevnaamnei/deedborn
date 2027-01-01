@@ -1,11 +1,12 @@
 import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
 import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
 import { fitsMold, forgeMaterialIds, forgeMaterials, moldFor, moldIds, type ForgeMaterial } from './forge-data'
+import { questFor, questIds, type QuestId, type QuestJournal } from './quests'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
-const schemaVersion = 8
+const schemaVersion = 9
 
 export interface SaveRecord {
   schemaVersion: typeof schemaVersion
@@ -15,7 +16,7 @@ export interface SaveRecord {
 }
 
 type ForgingState = Pick<Character, 'forgeMaterials' | 'forgedGear' | 'forgedWeapon' | 'forgedArmor' | 'nextForgeId'>
-type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores'> & {
+type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores' | 'quests'> & {
   checkpoint: Character['checkpoint'] | 'camp'
   scrap: number
 }
@@ -37,6 +38,7 @@ function migrate(stored: OldCharacter, version: number): Character {
     spareWeapons: {},
     spareArmor: {},
     stores: {},
+    quests: {},
     armor: version === 1 ? 'jerkin' : stored.armor,
     ownedWeapons: version < 3 ? [...startingWeapons] : stored.ownedWeapons,
     ownedArmor: version < 4 ? [...startingArmor] : stored.ownedArmor,
@@ -64,6 +66,7 @@ function addGearRanks(character: Character): Character {
     spareWeapons: {},
     spareArmor: {},
     stores: {},
+    quests: {},
   }
 }
 
@@ -83,9 +86,10 @@ function validateSave(value: unknown): SaveRecord | null {
   let character: Character | undefined
   if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion)) {
     if (save.schemaVersion === schemaVersion) character = save.character as Character
+    else if (save.schemaVersion === 8) character = { ...save.character as Character, quests: {} }
     else if (save.schemaVersion === 7) {
       const stored = save.character as Character
-      character = { ...stored, ...emptyForging(), upgrades: { ...startingUpgrades, ...stored.upgrades },
+      character = { ...stored, ...emptyForging(), quests: {}, upgrades: { ...startingUpgrades, ...stored.upgrades },
         armorUpgrades: { ...startingArmorUpgrades, ...stored.armorUpgrades } }
     }
     else if (save.schemaVersion === 6) character = addGearRanks(save.character as Character)
@@ -121,6 +125,7 @@ function validateSave(value: unknown): SaveRecord | null {
     || !armorIds.every(id => integerBetween(character.armorUpgrades?.[id], 0, qualities[armors[id].quality].cap))
     || !materialIds.every(id => integerBetween(character.materials?.[id], 0, max))
     || !validForging(character)
+    || !validQuests(character.quests)
     || !integerBetween(character.victories, 0, max) || !integerBetween(character.coins, 0, max)
     || !potionIds.every(id => integerBetween(character.potions?.[id], 0, max))
     || !integerBetween(character.vitals?.at, 0, max) || !Number.isFinite(character.vitals.health) || character.vitals.health < 1
@@ -134,6 +139,15 @@ function validClears(id: MapId, cleared: unknown) {
   const map = maps[id]
   return Array.isArray(cleared) && new Set(cleared).size === cleared.length
     && cleared.every(key => map.kind !== 'town' && map.encounters.some(encounter => encounter.id === key))
+}
+
+function validQuests(journal: QuestJournal) {
+  return journal && typeof journal === 'object' && !Array.isArray(journal) && Object.entries(journal).every(([key, progress]) => {
+    const id = key as QuestId
+    if (!questIds.includes(id) || !progress || typeof progress.completed !== 'boolean') return false
+    const { count } = questFor(id)
+    return integerBetween(progress.count, 0, count) && (!progress.completed || progress.count === count)
+  })
 }
 
 function validSpares<Id extends string>(counts: Partial<Record<Id, number>>, ids: readonly Id[], owned: readonly Id[]) {

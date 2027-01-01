@@ -34,7 +34,7 @@ import sentinel from '../assets/brass-sentinel.webp'
 import sunRevenant from '../assets/sun-revenant.webp'
 import forest from '../assets/forest-stage.webp'
 import dungeon from '../assets/dungeon-stage.webp'
-import type { EnemyId, MapId, Stage } from './world-data'
+import type { EnemyId, MapId, Stage, TownId } from './world-data'
 
 import clearing from '../assets/ruined-arch-stage.webp'
 import troll from '../assets/moss-troll.png'
@@ -49,8 +49,14 @@ import guildmaster from '../assets/guildmaster.webp'
 import townMap from '../assets/ashford-map.webp'
 import fieldMap from '../assets/north-road-map.webp'
 import goblin from '../assets/roadside-goblin.webp'
+import mayorAshford from '../assets/mayor-ashford.webp'
+import mayorGreyhaven from '../assets/mayor-greyhaven.webp'
+import mayorRimegate from '../assets/mayor-rimegate.webp'
+import mayorMerewatch from '../assets/mayor-merewatch.webp'
+import mayorSunward from '../assets/mayor-sunward.webp'
+import deedbornLogo from '../assets/deedborn-logo.webp'
 
-export { clearing, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearBody, swordBody, townMap, troll, weaponBody }
+export { clearing, deedbornLogo, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearBody, swordBody, townMap, troll, weaponBody }
 
 export const mapArt: Record<MapId, string> = {
   ashford: townMap, 'north-road': fieldMap, rootcellar, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
@@ -59,6 +65,7 @@ export const mapArt: Record<MapId, string> = {
 }
 export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant, stalker, sentinel, sunRevenant }
 export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow, dust }
+export const mayorArt: Record<TownId, string> = { ashford: mayorAshford, greyhaven: mayorGreyhaven, rimegate: mayorRimegate, merewatch: mayorMerewatch, sunward: mayorSunward }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 

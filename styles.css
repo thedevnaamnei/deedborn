@@ -98,9 +98,9 @@ img { height: auto; }
   background: var(--grain), #ffedc6;
   background-blend-mode: multiply;
 }
-.title-sheet, .menu-sheet { container-type: inline-size; }
-.title-sheet h1, .menu-sheet h1 { font-size: min(20cqi, 7rem); letter-spacing: -.076em; line-height: 1; text-shadow: 0 2px #ba925847; }
-.title-copy { color: var(--ink-soft); font-size: clamp(1rem, 2.2vw, 1.3rem); margin: .65rem 0 1.65rem; }
+.title-sheet, .menu-sheet { min-width: 0; }
+.brand-heading img { width: 100%; height: auto; margin-inline: auto; }
+.title-copy { color: var(--ink-soft); font-size: clamp(1rem, 2.2vw, 1.3rem); margin: .25rem 0 1.65rem; }
 .title-enter { min-width: 9rem; min-height: 3.08rem; font-size: 1rem; }
 .title-footer {
   position: absolute;
@@ -113,7 +113,7 @@ img { height: auto; }
 }
 .title-footer > * { background: var(--grain), var(--paper); background-blend-mode: multiply; padding: .35rem .55rem; clip-path: var(--cut-paper); text-underline-offset: .22rem; }
 .menu-sheet, .travel-card { width: min(100%, 25rem); text-align: center; padding: clamp(1.3rem, 5vw, 2.6rem); }
-.menu-sheet h1 { font-size: min(20cqi, 4.85rem); margin: .45rem 0 1.5rem; }
+.menu-sheet .brand-heading { margin-bottom: .8rem; }
 .menu-actions { display: grid; gap: .65rem; }
 .menu-actions > .button:not(.menu-exit) { justify-content: space-between; padding-inline: 1.1rem; }
 .menu-exit { margin-top: .35rem; }
@@ -185,7 +185,7 @@ img { height: auto; }
   border-radius: .23rem .3rem .23rem .28rem;
 }
 .choice { padding: .45rem .85rem; min-height: 2.3rem; font: 650 .83rem var(--ui); }
-.choice[aria-pressed=true], .appearance-option[aria-pressed=true], .skill-card[aria-pressed=true] { background-color: #dce5ac; border-color: #708557; }
+.choice[aria-pressed=true], .appearance-option[aria-pressed=true] { background-color: #dce5ac; border-color: #708557; }
 .appearance-tabs { display: flex; gap: .5rem; margin-bottom: .65rem; border-bottom: 1px solid #c8aa80; }
 .appearance-tab { padding: .45rem .8rem; min-height: 2.5rem; border-radius: .24rem .24rem 0 0; font: 680 .86rem var(--ui); }
 .appearance-tab[aria-pressed=true] { background-color: #c7d498; border-color: var(--green); color: var(--ink); }
@@ -505,9 +505,8 @@ img { height: auto; }
   background-blend-mode: multiply;
 }
 .skill-card::after { inset: .16rem; background-color: #ffeac3; opacity: .78; }
-.skill-card[aria-pressed=true] { background: none; }
-.skill-card[aria-pressed=true]::before { background-color: #b5c47d; }
-.skill-card[aria-pressed=true]::after { background-color: #dce4a7; }
+.skill-card[data-highlighted=true]::before { background-color: #b5c47d; }
+.skill-card[data-highlighted=true]::after { background-color: #dce4a7; }
 .skill-card.spent { opacity: .62; }
 .skill-card .skill-stock { position: absolute; top: .24rem; right: .29rem; padding: .07rem .24rem; border-radius: .2rem; background: #654729; color: #fff0c9; font: bold .7rem/1 Georgia, serif; }
 .skill-card .icon-bottle { height: 1.8rem; }
@@ -610,11 +609,12 @@ img { height: auto; }
 .guild-dialogue p { max-width: 60ch; font-size: clamp(1.03rem, 1.8vw, 1.24rem); }
 .dialogue-actions { min-height: 2.5rem; display: flex; align-items: end; justify-content: flex-end; flex-wrap: wrap; gap: .45rem; margin-top: .46rem; }
 .dialogue-actions .map-notice { position: static; margin-inline-end: auto; }
-.map-header { display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 2.4% 3%; }
+.map-header { position: relative; z-index: 4; display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 2.4% 3%; }
 .map-heading { display: grid; justify-items: start; gap: .28rem; }
 .map-heading .recovery-meters { min-width: 12.9rem; background: var(--grain), #ffe5b9; background-blend-mode: multiply; clip-path: var(--cut-paper); }
-.map-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
-.map-actions > span, .map-notice { color: var(--ink); background: var(--grain), #ffe5b9; background-blend-mode: multiply; border: 1px solid #9e7756; border-radius: .45rem .25rem .36rem .31rem; padding: .42rem .6rem; font-weight: bold; }
+.map-actions { position: relative; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.map-actions .character-badge { background-color: #f3d39e; }
+.map-notice { color: var(--ink); background: var(--grain), #ffe5b9; background-blend-mode: multiply; border: 1px solid #9e7756; border-radius: .45rem .25rem .36rem .31rem; padding: .42rem .6rem; font-weight: bold; }
 .map-notice { position: absolute; bottom: 2%; left: 3%; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .88rem; }
 .map-notice[role=alert] { color: #772c20; }
 .map-locations { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
@@ -641,6 +641,55 @@ img { height: auto; }
 .marker-smith { left: 35%; bottom: 23%; }
 .marker-gate { left: 81%; bottom: 36%; }
 .marker-town { left: 13%; bottom: 26%; }
+.town-npc {
+  position: absolute; left: var(--npc-left); bottom: var(--npc-bottom); z-index: 2;
+  transform: translateX(-50%); border: 0; padding: 0; background: none; color: var(--ink);
+  pointer-events: auto; display: grid; justify-items: center;
+}
+.town-npc img {
+  width: clamp(5rem, 10vw, 9rem); height: clamp(6rem, 18svh, 11rem);
+  object-fit: contain; object-position: center bottom; filter: drop-shadow(.15rem .3rem .2rem #412b25a0);
+}
+.town-npc:hover img, .town-npc:focus-visible img { filter: brightness(1.1) drop-shadow(.15rem .3rem .2rem #412b25a0); }
+.town-npc-label { background: var(--grain), #ffebc2; background-blend-mode: multiply; border: 1px solid #a37a52;
+  border-radius: .42rem .2rem .4rem .2rem; display: grid; gap: .14rem; padding: .35rem .65rem; box-shadow: .12rem .18rem .18rem #4f342866; }
+.town-npc-label small { color: var(--ink-soft); }
+.quest-tracker {
+  position: absolute; top: calc(100% + .5rem); right: 0; z-index: 5;
+  width: min(23rem, calc(100vw - 1.55rem)); max-height: min(55svh, 29rem); overflow: auto; padding: .85rem;
+}
+.quest-tracker > p { margin-top: .5rem; }
+.game-dialog {
+  color: var(--ink); width: min(38rem, calc(100vw - 1.5rem));
+  max-height: 88svh; padding: clamp(.85rem, 3vw, 1.45rem); overflow: auto;
+}
+.game-dialog::backdrop { background: #30231686; }
+.game-dialog-heading { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+.game-dialog > p { margin-top: .5rem; color: var(--ink-soft); }
+.quest-dialog-status { padding-top: .55rem; color: var(--ink-soft); font-weight: bold; }
+.quest-dialog-status[role=alert] { color: #772c20; }
+.quest-board, .tracked-quests, .battle-quest-progress { list-style: none; padding: 0; margin: .7rem 0 0; }
+.quest-board { display: grid; gap: .65rem; }
+.quest-entry { border: 1px solid #bea072; padding: .7rem; background-color: #ffe9bc87; border-radius: .35rem .2rem .35rem .2rem; }
+.quest-entry header, .quest-entry footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
+.quest-entry p { margin-block: .2rem; }
+.quest-entry footer { margin-top: .45rem; font-size: .88rem; }
+.quest-objective { font-weight: bold; }
+.quest-destination { color: var(--ink-soft); font-size: .84rem; }
+.tracked-quests li { border-top: 1px solid #c7a678; padding-block: .5rem; }
+.tracked-quests h3 { margin-bottom: .2rem; }
+.quest-abandon { border: 0; background: none; color: var(--ink-soft); text-decoration: underline; padding: .2rem 0; }
+.quest-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem; margin-top: .35rem; }
+.battle-quest-tools { position: relative; z-index: 6; display: flex; justify-content: end; padding: .35rem .75rem; }
+.battle-quest-tools .quest-tracker { right: .75rem; }
+.battle-quest-progress { display: grid; gap: .2rem; font-size: .88rem; font-weight: bold; }
+.character-dialog-body { display: grid; grid-template-columns: minmax(6rem, .75fr) minmax(0, 1.35fr); gap: .8rem; margin-top: .65rem; }
+.character-dialog-art { align-self: center; }
+.character-dialog-art > * { max-width: 100%; }
+.character-equipment { display: grid; gap: .35rem; margin-block: .7rem; }
+.character-equipment > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem .65rem; }
+.character-equipment dd { margin: 0; font-weight: bold; }
+.character-dialog-actions { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .85rem; }
 .encounter-pin { position: absolute; z-index: 1; left: var(--pin-x); top: var(--pin-y); transform: translate(-50%, -50%); border: 0; background: none; color: #493020; pointer-events: auto; padding: .22rem; text-align: center; }
 .pin-portrait { display: block; position: relative; overflow: hidden; margin-inline: auto; width: clamp(2.5rem, 4vw, 3.8rem); aspect-ratio: 1; background: var(--grain), #e2c794; background-blend-mode: multiply; border: 2px solid #6a5136; outline: 2px solid #ffdfad; border-radius: 42% 39% 44% 35%; box-shadow: .13rem .29rem .25rem #4b35288c; }
 .pin-portrait > img { position: absolute; width: 176%; height: auto; max-width: none; left: -22%; top: -12%; pointer-events: none; }
@@ -702,7 +751,6 @@ img { height: auto; }
   .map-page { background-size: auto 58svh; background-repeat: no-repeat; background-position: center top; }
   .map-header { padding: .7rem .75rem 0; }
   .map-heading .recovery-meters { padding: .27rem .45rem; }
-  .map-actions > span { display: none; }
   .map-locations { position: static; display: grid; gap: .6rem; padding: 29svh .9rem 0; }
   .map-marker { position: relative; inset: auto; transform: none; text-align: left; }
   .encounter-locations { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 25svh; }
@@ -791,4 +839,21 @@ img { height: auto; }
   .town-sunward .marker-outfitter { left: 62%; bottom: 48%; }
   .town-sunward .marker-store { left: 29%; bottom: 45%; }
   .town-sunward .marker-smith { left: 54%; bottom: 26%; }
+}
+
+@media (max-width: 64rem), (max-height: 39rem) {
+  .town-map { background-position: center top; background-size: auto max(17rem, 57svh); background-repeat: no-repeat; }
+  .town-map .map-locations { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 45%), 1fr)); gap: .55rem;
+    padding: clamp(2.8rem, 16svh, 8rem) 3% .75rem; }
+  .town-map .map-marker { position: relative; inset: auto; min-width: 0; transform: none; text-align: left; }
+  .town-map .town-npc { position: relative; inset: auto; transform: none; grid-column: 1 / -1;
+    justify-self: start; display: flex; align-items: center; padding-inline: .3rem; }
+  .town-map .town-npc img { width: 4.25rem; height: 5.8rem; }
+  .town-map .map-routes { position: relative; inset: auto; padding: .25rem 3% 1rem; background: none; }
+  .town-map .map-notice { position: static; margin: .2rem 3% .5rem; width: fit-content; }
+}
+
+@media (max-width: 27rem) {
+  .character-dialog-body { grid-template-columns: 1fr; }
+  .character-dialog-art { max-width: 7.5rem; justify-self: center; }
 }

@@ -5,11 +5,14 @@ import { actionDetails, actionIcon, actionName, activeWeapon, availableActions, 
 import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials, maps, type Encounter } from './world-data'
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
+import { QuestTracker } from './QuestUi'
+import { questChanges } from './quests'
 
 interface PendingTurn { state: BattleState; loot: readonly LootItem[]; leave?: boolean }
 
 interface BattleProps {
   character: Character
+  savedCharacter: Character
   encounter: Encounter
   onSave: (state: BattleState, loot: readonly LootItem[]) => Promise<void>
   onLeave: () => void
@@ -17,7 +20,7 @@ interface BattleProps {
   onReload: () => void
 }
 
-export function Battle({ character, encounter, onSave, onLeave, onInventory, onReload }: BattleProps) {
+export function Battle({ character, savedCharacter, encounter, onSave, onLeave, onInventory, onReload }: BattleProps) {
   const [enemy] = useState(() => encounterEnemy(encounter))
   const [loot, setLoot] = useState<LootItem[]>([])
   const [battle, setBattle] = useState(() => startBattle(character, enemy))
@@ -41,6 +44,8 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
   const intent = enemyIntent(enemy, battle.turn)
   const rewardXP = character.level === LEVEL_CAP ? 0 : encounterExperience(encounter)
   const rewardSaved = battle.outcome === 'victory' && !pending
+  const trackingQuests = Object.values(savedCharacter.quests).some(progress => !progress.completed)
+  const progress = rewardSaved ? questChanges(character.quests, savedCharacter.quests) : []
   const maximum = stats(character)
   const lastEntry = battle.log.at(-1)!
 
@@ -128,6 +133,7 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
 
   return <main className="battle-page">
     <h1 className="visually-hidden">{encounter.place}</h1>
+    {trackingQuests && <div className="battle-quest-tools"><QuestTracker character={savedCharacter} /></div>}
     <section className="battleboard" ref={board} aria-label={`${enemy.name} encounter`}>
       <div className="battlefield" style={{ '--stage-art': `url(${battleArt[encounter.stage ?? 'clearing']})` } as CSSProperties}>
         <div className="battle-hud">
@@ -157,6 +163,9 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
           <h2>{battle.outcome === 'victory' ? 'Encounter won' : 'Driven back to town'}</h2>
           <p>{battle.outcome === 'victory' ? `+${rewardXP} XP · ${encounterMaterials(encounter).map(({ id, count }) => count + ' ' + materialNames[id]).join(' · ')}${rewardSaved ? ' · Saved' : ''}` : 'You retreat to your last town with 1 health. Rest to recover.'}</p>
           {battle.outcome === 'victory' && <p className="battle-coins"><Coins amount={encounterCoins(encounter)} gain /></p>}
+          {!!progress.length && <ul className="battle-quest-progress" aria-label="Quest progress">{progress.map(({ quest, count, id }) =>
+            <li key={id}>{quest.item ? `Found ${quest.item} · ` : ''}{quest.title} · {count}/{quest.count}{count === quest.count ? ' · Ready to turn in' : ''}</li>
+          )}</ul>}
           {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map((item, index) => {
             const details = lootDetails(item)
             const spare = (item.kind === 'weapon' || item.kind === 'armor') && gearCount(character, item) > 0
@@ -172,7 +181,7 @@ export function Battle({ character, encounter, onSave, onLeave, onInventory, onR
         <div className="skill-picker">
           <div className="battle-search"><label><span className="visually-hidden">Search skills</span><input className="text-input" value={search} placeholder="Search skills" onChange={event => setSearch(event.target.value)} /></label><small>{choices.length} {choices.length === 1 ? 'skill' : 'skills'}</small></div>
           <div className="skill-strip" ref={skillStrip} aria-label="Available skills">
-            {choices.map(id => <button key={id} data-skill={id} className={`skill-card${canUseAction(character, battle, id) ? '' : ' spent'}`} aria-pressed={selected === id} disabled={!!stage || !!pending}
+            {choices.map(id => <button key={id} data-skill={id} data-highlighted={detail === id} className={`skill-card${canUseAction(character, battle, id) ? '' : ' spent'}`} aria-pressed={selected === id} disabled={!!stage || !!pending}
               onClick={event => chooseMove(id, event)} onMouseEnter={() => setInspected(id)} onMouseLeave={() => setInspected(null)} onFocus={() => setInspected(id)} onBlur={() => setInspected(null)}>
               <Icon kind={actionIcon(id)} /><strong>{actionName(character, id)}</strong>{isPotion(id) && <small className="skill-stock">{battle.potions[id]}</small>}
             </button>)}

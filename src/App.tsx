@@ -6,9 +6,11 @@ import { GeneralStore } from './GeneralStore'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
+import { CharacterDetails, QuestDialogue } from './QuestUi'
 import { FieldMap, GuildScene, TownMap } from './World'
-import { clearing, loadGameArt, loadImage, mapArt } from './art'
-import { activeWeapon, carryVitals, claimEncounter, qualities, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { clearing, deedbornLogo, loadGameArt, loadImage, mapArt } from './art'
+import { activeWeapon, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { abandonQuest, acceptQuest, questFor, type QuestId, type QuestNpc } from './quests'
 import { attemptForge } from './forge'
 import { moldFor, type ForgeMaterial, type ForgeMix, type MoldId } from './forge-data'
 import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
@@ -39,6 +41,8 @@ export function App() {
   const [conflict, setConflict] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmNew, setConfirmNew] = useState(false)
+  const [questNpc, setQuestNpc] = useState<QuestNpc | null>(null)
+  const [showCharacter, setShowCharacter] = useState(false)
   const operation = useRef(false)
   const wantsFullscreen = useRef(false)
 
@@ -84,6 +88,8 @@ export function App() {
     operation.current = true
     setError('')
     setConflict(false)
+    setQuestNpc(null)
+    setShowCharacter(false)
     setScreen('startup')
     try {
       const [record] = await Promise.all([readSave(), minimumLoadTime()])
@@ -170,14 +176,33 @@ export function App() {
   }
 
   function openInventory(item?: InventoryItem) {
+    setShowCharacter(false)
     setInventoryItem(item)
     setHunt(null)
     setScreen('inventory')
   }
 
   function openTree(from: Screen) {
+    setShowCharacter(false)
     setTreeBack(from)
     setScreen('tree')
+  }
+
+  function openQuests(npc: QuestNpc) {
+    setNotice('')
+    setQuestNpc(npc)
+  }
+
+  function changeQuest(id: QuestId, action: 'accept' | 'turn-in' | 'abandon') {
+    if (!save || operation.current || conflict || (action !== 'abandon' && !questNpc)) return
+    const current = save.character
+    const next = action === 'abandon' ? abandonQuest(current, id)
+      : action === 'accept' ? acceptQuest(current, questNpc!, id) : turnInQuest(current, questNpc!, id)
+    if (next !== current) {
+      const verb = action === 'accept' ? 'accepted' : action === 'turn-in' ? 'completed' : 'abandoned'
+      const level = next.level > current.level ? ` · Level ${next.level} reached` : ''
+      void persist(next, `${questFor(id).title} ${verb}${level} · Saved`)
+    }
   }
 
   async function forge(mold: MoldId, mix: ForgeMix, special: ForgeMaterial | null) {
@@ -190,7 +215,7 @@ export function App() {
 
   if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
     <section className="title-sheet">
-      <h1>Deedborn</h1>
+      <h1 className="brand-heading"><img src={deedbornLogo} alt="Deedborn" width="2172" height="724" fetchPriority="high" /></h1>
       <p className="title-copy">A turn-based medieval RPG</p>
       <button className="button primary title-enter" onClick={enterMenu}>Enter <span aria-hidden="true">›</span></button>
     </section>
@@ -204,7 +229,7 @@ export function App() {
 
   if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#59443525, #4d35263b), url(${clearing})` }}>
     <section className="menu-sheet paper">
-      <h1>Deedborn</h1>
+      <h1 className="brand-heading"><img src={deedbornLogo} alt="Deedborn" width="2172" height="724" /></h1>
       <div className="menu-actions">
         <button className="button primary" onClick={() => {
           requestPlayDisplay()
@@ -224,16 +249,27 @@ export function App() {
 
   if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
-  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} encounter={hunt.encounter} onSave={saveBattle}
+  if (screen === 'hunt' && hunt) return <Battle character={hunt.character} savedCharacter={save?.character ?? hunt.character} encounter={hunt.encounter} onSave={saveBattle}
     onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />
 
   if (!save) return null
-  const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu') }
+  const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu'),
+    onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon') }
+  const sheet = showCharacter && <CharacterDetails character={save.character} onClose={() => setShowCharacter(false)} onInventory={mapStatus.onInventory} onTree={mapStatus.onTree} />
+  const questDialog = questNpc && <QuestDialogue npc={questNpc} character={save.character} busy={saving} conflict={conflict} error={error} notice={notice}
+    onAccept={id => changeQuest(id, 'accept')} onTurnIn={id => changeQuest(id, 'turn-in')} onReload={enterMenu} onClose={() => setQuestNpc(null)} />
 
-  if (screen === 'guild') return <GuildScene {...mapStatus} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
+  if (screen === 'guild') return <>
+    <GuildScene {...mapStatus} onQuests={() => openQuests('guildmaster')} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
+    {questDialog}
+  </>
 
-  if (screen === 'town') return <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onTravel={travel} onStore={() => { setNotice(''); setScreen('store') }}
-    onBlacksmith={() => { setNotice(''); setLastForged(null); setScreen('smith') }} />
+  if (screen === 'town') return <>
+    <TownMap {...mapStatus} onGuild={() => setScreen('guild')} onMayor={openQuests} onTravel={travel} onStore={() => { setNotice(''); setScreen('store') }}
+      onBlacksmith={() => { setNotice(''); setLastForged(null); setScreen('smith') }} />
+    {sheet}
+    {questDialog}
+  </>
 
   if (screen === 'smith' && isTown(save.character.mapId)) return <Blacksmith character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error}
     conflict={conflict} onForge={forge} onBack={() => setScreen('town')} onInventory={() => openInventory(lastForged ? { kind: 'forged', id: lastForged } : undefined)} onReload={enterMenu} />
@@ -241,13 +277,16 @@ export function App() {
   if (screen === 'store' && isTown(save.character.mapId)) return <GeneralStore character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error} conflict={conflict}
     onTrade={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory()} onReload={enterMenu} />
 
-  if (screen === 'field') return <FieldMap {...mapStatus} onTravel={travel} onEncounter={encounter => {
-    const map = maps[save.character.mapId]
-    if (saving || conflict || map.kind === 'town' || !availableEncounters(map, save.character).includes(encounter)) return
-    setHunt({ character: save.character, encounter })
-    setError('')
-    setScreen('hunt')
-  }} />
+  if (screen === 'field') return <>
+    <FieldMap {...mapStatus} onTravel={travel} onEncounter={encounter => {
+      const map = maps[save.character.mapId]
+      if (saving || conflict || map.kind === 'town' || !availableEncounters(map, save.character).includes(encounter)) return
+      setHunt({ character: save.character, encounter })
+      setError('')
+      setScreen('hunt')
+    }} />
+    {sheet}
+  </>
 
   if (screen === 'inventory') return <Inventory character={save.character} initialItem={inventoryItem} busy={saving} notice={notice} error={error} conflict={conflict}
     onChange={(character, message) => persist(character, message)} onSave={exit => persist(save.character, 'Progress saved', exit ? 'menu' : undefined)} onReload={enterMenu}

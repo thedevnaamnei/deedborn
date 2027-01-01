@@ -2,6 +2,12 @@
 
 The browser demo starts with a named character in Ashford and continues through a connected region with encounters and gear through level 50. This document records the gameplay rules for this region and future maps.
 
+## Running the project locally
+
+Install Node.js 24, run `npm ci`, then start the dev server with `npm run dev`. The game uses React, TypeScript, Vite, and CSS. Run `npm run build` for type checking and a production build. GitHub Actions builds and publishes the `main` branch to [GitHub Pages](https://thedevnaamnei.github.io/deedborn/).
+
+The browser is the first desktop and mobile target. Windows, Linux, and Android launchers are future options. A half-burned travel atlas and recovered field manuals are campaign ideas for later development.
+
 ## Screen flow
 
 ```mermaid
@@ -40,6 +46,8 @@ flowchart TD
 | Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
 | General Store | Buy potions, gear, and materials from rotating stock. Sell unwanted items for coins. Show the current stock, carried quantity, price, and time until the next shipment. |
 | Blacksmith | Choose a local mold and Forging Materials, inspect the quality and breakage odds, then forge a new piece of equipment. |
+| Quests | Speak to a town mayor by clicking their standee, or visit Elowen in the Guild Hall. Accept multiple assignments and follow them in the map’s upper-right quest tracker. [Quest rules](quests.md) |
+| Character details | Click the name and level in the map controls for XP, health, mana, combat stats, equipment, coins, and unspent skill points. |
 | Skill Tree | Drag and zoom an inked atlas with 200 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
 Exit leaves the browser game session through its menus. Browsers generally restrict scripts from closing tabs the player opened. [MDN on `Window.close()`](https://developer.mozilla.org/en-US/docs/Web/API/Window/close)
@@ -155,7 +163,7 @@ Future towns can step through 26.66% and 30%, with a hard cap of 30%. Normal-mat
 
 ## Browser saves
 
-Keep one IndexedDB slot. Schema 8 adds Forging Materials, each forged piece’s mold, material mix, quality, and upgrade rank, and currently equipped forged gear. Schema 7 saves retain existing gear, purchases, coins, allocations, and dungeon progress and begin with an empty forging pouch. Older saves retain the progress that their schema recorded.
+Keep one IndexedDB slot. Schema 9 adds active quest progress and completed objectives. Schema 8 saves open with their previous progress intact and start with an empty quest journal. Older saves retain the progress that their schema recorded.
 
 Save resource changes after each resolved turn. A reload during combat resumes the map with the player’s last committed resources. Selecting the encounter again starts a new fight. **Save and Exit** waits for storage to finish, and replacing an occupied slot requires confirmation.
 
@@ -169,6 +177,7 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 6. Pan and zoom the atlas, allocate from the origin and across branches, and check the effects in battle or on the character sheet.
 7. Clear a few Old Rootcellar encounters, then forge with their materials in Ashford. Check odds, success, breakage, and the special stat, and reload to verify the result.
 8. Follow the route past Storm Crown to Merewatch and Sunward. Verify field coverage through level 50, the Buried Archive reward, and 50 available allocations out of 200 nodes at level 50.
+9. Accept two quests from Mayor Mira and one from Elowen. Confirm relevant fights update all matching objectives and a turn-in rewards the player once. Confirm progress persists after loading and the character badge opens the character sheet.
 
 ## Post-release roadmap
 
