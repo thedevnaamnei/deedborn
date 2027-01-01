@@ -41,9 +41,13 @@ import troll from '../assets/moss-troll.png'
 import hero from '../assets/hero-standee.webp'
 import grain from '../assets/paper-grain.webp'
 import skillIcons from '../assets/skill-icons.webp'
+import heroHead from '../assets/hero-head.webp'
 import swordBody from '../assets/sword-body.webp'
 import spearBody from '../assets/spear-body.webp'
 import weaponBody from '../assets/weapon-body.webp'
+import paddedSwordBody from '../assets/padded-sword-body.webp'
+import paddedSpearBody from '../assets/padded-spear-body.webp'
+import paddedWeaponBody from '../assets/padded-weapon-body.webp'
 import guildHall from '../assets/guild-hall.webp'
 import guildmaster from '../assets/guildmaster.webp'
 import townMap from '../assets/ashford-map.webp'
@@ -76,7 +80,12 @@ import lockVault from '../assets/lock-vault.webp'
 import relayVault from '../assets/relay-vault.webp'
 import lampworks from '../assets/lampworks.webp'
 
-export { clearing, deedbornLogo, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearBody, swordBody, townMap, troll, weaponBody }
+export { clearing, deedbornLogo, fieldMap, goblin, grain, guildHall, guildmaster, hero, heroHead, townMap, troll }
+
+export const avatarBodies = {
+  jerkin: { sword: swordBody, spear: spearBody, held: weaponBody },
+  padded: { sword: paddedSwordBody, spear: paddedSpearBody, held: paddedWeaponBody },
+}
 
 export const mapArt: Record<MapId, string> = {
   ashford: townMap, 'north-road': fieldMap, rootcellar, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
@@ -105,5 +114,6 @@ export function loadImage(source: string) {
 }
 
 export function loadGameArt() {
-  return Promise.all([clearing, troll, goblin, hero, grain, skillIcons, swordBody, spearBody, weaponBody, guildHall, guildmaster, townMap, fieldMap].map(loadImage))
+  return Promise.all([clearing, troll, goblin, hero, heroHead, grain, skillIcons, guildHall, guildmaster, townMap, fieldMap,
+    ...Object.values(avatarBodies.jerkin), ...Object.values(avatarBodies.padded)].map(loadImage))
 }

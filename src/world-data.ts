@@ -1,6 +1,8 @@
 import type { Character, GearItem, Material } from './game'
 import { dungeonMaterials, type ForgeMaterial, type ForgeTier } from './forge-data'
-import { xpForLevel } from './progression'
+import { originalXpForLevel } from './progression'
+import { dungeonBranches, expeditionRoutes, type DungeonBranch } from './expeditions'
+import { townDevelopment } from './town-developments'
 
 export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight' | 'rimewolf' | 'warden' | 'revenant' | 'stalker' | 'sentinel' | 'sunRevenant' | 'lockSentry' | 'moorRevenant' | 'beaconGuard' | 'vale'
 export type TownId = 'ashford' | 'greyhaven' | 'rimegate' | 'merewatch' | 'sunward' | 'fordwatch' | 'borderhaven' | 'lanternhold'
@@ -60,9 +62,11 @@ export interface Encounter {
   bossReward?: BossReward
   moves?: readonly EnemyMove[]
   story?: true
+  branch?: DungeonBranch
+  dungeon?: DungeonId
 }
 export type EncounterId = Encounter['id']
-export interface DungeonVisit { cleared: EncounterId[]; departedAt: number }
+export interface DungeonVisit { cleared: EncounterId[]; departedAt: number; branch?: DungeonBranch | null }
 export const DUNGEON_RESET_MS = 18 * 60 * 1000
 
 interface Town { kind: 'town'; name: string; links: readonly FieldId[] }
@@ -136,11 +140,26 @@ function makeRoute({ id, name, kind, links, range: [low, high], stage, types, si
       materials, gear: find, forgeDrop: forgeTier && pool ? { tier: forgeTier, slot: index % 3, pool } : undefined }
   })
   if (wanderer) encounters.push({ id: `${id}-wanderer`, ...wanderer, x: 83, y: 43, stage, wanderer: true })
-  if (boss) encounters.push({ id: `${id}-boss`, enemy: boss.enemy, name: boss.name, place: boss.place, x: 83, y: 43, stage, level: boss.level, inDungeon: true, moves: boss.moves,
+  if (boss) encounters.push({ id: `${id}-boss`, enemy: boss.enemy, name: boss.name, place: boss.place, x: 83, y: 43, stage, level: boss.level, inDungeon: true, moves: boss.moves, dungeon: id as DungeonId,
     materials: [{ id: 'scrap', count: 3 }, { id: material, count: 4 }],
     forgeDrop: forgeTier && pool ? { tier: forgeTier, slot: 0, pool } : undefined,
     bossReward: { coins: 4 + boss.level, guaranteed: boss.item, bonus: boss.bonus ? [boss.bonus] : [], specialPool: boss.specialPool } })
-  return { kind, name, links, encounters }
+  if (kind === 'dungeon' && pool) {
+    const dungeon = id as DungeonId
+    const routes = expeditionRoutes[dungeon]
+    for (const branch of dungeonBranches) {
+      const workings = branch === 'workings'
+      const enemy = workings ? types[0] : types.at(-1)!
+      const level = high
+      const strike = Math.max(5, enemies[enemy].moves.find(move => move.damage)?.damage ?? 5) + level - enemies[enemy].level
+      encounters.push({ id: `${id}-${branch}`, name: `${routes[branch]} ${workings ? 'Raider' : 'Warden'}`, enemy, place: routes[branch], level, branch, dungeon,
+        x: 78, y: 59, stage, inDungeon: true, materials: [{ id: material, count: 2 }, { id: 'scrap', count: 2 }],
+        forgeDrop: { tier: forgeTier ?? 1, slot: workings ? 1 : 0, pool },
+        moves: workings ? [{ name: 'Rush the passage', damage: Math.round(strike * 1.2), heavy: true }, { name: 'Catch breath', damage: 0 }, { name: 'Quick cut', damage: Math.round(strike * .7) }]
+          : [{ name: 'Bar the passage', damage: 0, guard: true }, { name: 'Counterstroke', damage: Math.round(strike * 1.1), heavy: true }, { name: 'Reset stance', damage: 0 }] })
+    }
+  }
+  return { kind, name, links, encounters: encounters.map(encounter => kind === 'dungeon' ? { ...encounter, dungeon: id as DungeonId } : encounter) }
 }
 
 export const maps: Record<MapId, WorldMap> = {
@@ -262,6 +281,13 @@ export function isTown(id: MapId): id is TownId {
   return maps[id]?.kind === 'town'
 }
 
+export function availableMapLinks(character: Character): readonly MapId[] {
+  const { mapId } = character
+  const links: readonly MapId[] = maps[mapId].links
+  const shortcut = isTown(mapId) ? townDevelopment(character, mapId)?.route : undefined
+  return shortcut ? [...links, shortcut] : links
+}
+
 export function dungeonResetRemaining(character: Character, id: DungeonId, now = Date.now()) {
   const visit = character.dungeons[id]
   return visit ? Math.max(0, visit.departedAt + DUNGEON_RESET_MS - now) : 0
@@ -271,36 +297,51 @@ export function travelToMap(character: Character, destination: MapId, now = Date
   if (destination === character.mapId && character.checkpoint !== 'guild') return character
   const current = character.mapId
   const dungeons = { ...character.dungeons }
-  if (isDungeon(current) && character.cleared.length) {
-    dungeons[current] = { cleared: character.cleared, departedAt: now }
+  if (isDungeon(current) && (character.cleared.length || character.dungeonBranch)) {
+    dungeons[current] = { cleared: character.cleared, departedAt: character.dungeonDepartedAt ?? now, branch: character.dungeonBranch }
   }
   let cleared: EncounterId[] = []
+  let dungeonBranch: DungeonBranch | null = null
+  let dungeonDepartedAt: number | null = null
   if (isDungeon(destination)) {
     const visit = dungeons[destination]
-    if (visit && dungeonResetRemaining(character, destination, now) > 0) cleared = visit.cleared
+    if (visit && dungeonResetRemaining(character, destination, now) > 0) {
+      cleared = visit.cleared
+      dungeonBranch = visit.branch ?? null
+      dungeonDepartedAt = visit.departedAt
+    }
     delete dungeons[destination]
   }
   const town = isTown(destination)
-  return { ...character, mapId: destination, lastTown: town ? destination : character.lastTown, checkpoint: town ? 'town' : 'field', cleared, dungeons }
+  return { ...character, mapId: destination, lastTown: town ? destination : character.lastTown, checkpoint: town ? 'town' : 'field', cleared, dungeons, dungeonBranch, dungeonDepartedAt }
+}
+
+export function chooseDungeonBranch(character: Character, branch: DungeonBranch): Character {
+  if (!isDungeon(character.mapId) || character.dungeonBranch || !dungeonBranches.includes(branch)) return character
+  const map = maps[character.mapId] as Expedition
+  const levels = recommendedFieldLevels(map.encounters)
+  if (!levels || character.level > levels[1] || !character.cleared.includes(map.encounters[0].id)) return character
+  return { ...character, dungeonBranch: branch }
 }
 
 export function availableEncounters(map: Expedition, character: Character) {
   const levels = recommendedFieldLevels(map.encounters)
   if (levels && character.level > levels[1]) return []
-  return map.encounters.filter(encounter => !character.cleared.includes(encounter.id))
+  return map.encounters.filter(encounter => !character.cleared.includes(encounter.id) && (!encounter.branch || encounter.branch === character.dungeonBranch)
+    && (!encounter.bossReward || !encounter.dungeon || character.dungeonBranch && character.cleared.includes(`${encounter.dungeon}-${character.dungeonBranch}`)))
 }
 
 export function enemyExperience(level: number) {
   if (level > 50) {
     const wins = level <= 80 ? 89 + (level - 50) * 26 / 30 : 115 + (level - 80) * 60 / 18
-    return Math.round(xpForLevel(level) / (wins * 1.18))
+    return Math.round(originalXpForLevel(level) / (wins * 1.18))
   }
   const growth = 1.38 ** Math.min(level - 1, 23) * 1.30 ** Math.max(0, level - 24)
   return Math.max(level, Math.floor(growth))
 }
 
 export function recommendedFieldLevels(encounters: readonly Encounter[]) {
-  const levels = encounters.filter(encounter => !encounter.bossReward && !encounter.wanderer).map(encounter => encounter.level)
+  const levels = encounters.filter(encounter => !encounter.wanderer).map(encounter => encounter.level)
   return levels.length ? [Math.min(...levels), Math.max(...levels)] as const : null
 }
 
@@ -308,9 +349,12 @@ export function encounterEnemy(encounter: Encounter): Enemy {
   const base = enemies[encounter.enemy]
   const extra = encounter.level - base.level
   const level = encounter.level
-  const rareStrike = 11 + 1.25 * Math.min(4, level - 1) + 2.85 * Math.min(15, Math.max(0, level - 5)) + 2 * Math.max(0, level - 20) + .23 * Math.max(0, level - 50)
-  const targetHits = level <= 3 ? 3 : Math.min(10, 4 + Math.floor((level - 4) * 6 / 95))
-  const baseHealth = Math.max(base.health + 5 * extra, Math.floor(rareStrike * (targetHits - 1)) + 1)
+  const rareStrike = encounter.story
+    ? 11 + 1.25 * Math.min(4, level - 1) + 2.85 * Math.min(15, Math.max(0, level - 5)) + 2 * Math.max(0, level - 20) + .23 * Math.max(0, level - 50)
+    : level <= 3 ? 11 + 1.25 * (level - 1) : 15 + 2.22 * level
+  const targetHits = level <= 3 ? 3 : 4 + Math.floor((level - 4) * 6 / 95)
+  const healthFloor = Math.floor(rareStrike * (targetHits - 1)) + 1
+  const baseHealth = Math.max(base.health + 5 * extra, encounter.bossReward ? Math.round(healthFloor * 1.12) : healthFloor)
   const health = encounter.inDungeon ? Math.round(baseHealth * 1.3) : baseHealth
   return { ...base, name: encounter.name ?? base.name, level: encounter.level, health,
     // A creature archetype can appear at several levels without reauthoring its moves.

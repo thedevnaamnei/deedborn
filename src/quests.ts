@@ -212,17 +212,35 @@ export function canReachTargets(quest: Quest, level: number) {
   })
 }
 
+export function questSupplies(character: Character, id: QuestId): { item: SupplyItem; count: number; substitute?: true } | undefined {
+  const quest = questFor(id)
+  if (quest.submission) return { item: quest.submission, count: quest.count }
+  const progress = character.quests[id]
+  const remaining = quest.count - (progress?.count ?? 0)
+  if (remaining <= 0 || canReachTargets(quest, character.level)) return undefined
+  const level = quest.level
+  const material = level < 7 ? 'scrap' : level < 14 ? 'resin' : level < 24 ? 'slate' : level < 45 ? 'silver' : level < 68 ? 'glass' : 'core'
+  const cost = 'encounter' in quest.target ? 8 : 3
+  return { item: { kind: 'material', id: material }, count: remaining * cost, substitute: true }
+}
+
 export function questReward(id: QuestId) {
   const quest = questFor(id)
   return { xp: enemyExperience(quest.level) * quest.count, coins: quest.count * 2 + Math.floor(quest.level / 3), items: quest.items ?? [] }
 }
 
 export function questProgressCount(character: Character, id: QuestId) {
-  const { count, submission } = questFor(id)
+  const { count } = questFor(id)
   const progress = character.quests[id]
-  if (!submission || progress?.completed) return progress?.count ?? 0
+  const supplies = questSupplies(character, id)
+  if (!supplies || progress?.completed) return progress?.count ?? 0
+  const { item: submission } = supplies
   const available = submission.kind === 'material' ? character.materials[submission.id]
     : submission.kind === 'potion' ? character.potions[submission.id] : character.forgeMaterials[submission.id] ?? 0
+  if (supplies.substitute) {
+    const completed = progress?.count ?? 0
+    return completed + Math.floor((count - completed) * Math.min(available, supplies.count) / supplies.count)
+  }
   return Math.min(available, count)
 }
 
@@ -274,8 +292,9 @@ export function questChanges(before: Character, after: Character) {
     const quest = questFor(id)
     const state = after.quests[id]
     if (!state || state.completed || after.level < quest.level) return []
-    const count = questProgressCount(after, id)
-    return count > questProgressCount(before, id) ? [{ quest, count, id }] : []
+    const count = quest.submission ? questProgressCount(after, id) : state.count
+    const previous = quest.submission ? questProgressCount(before, id) : before.quests[id]?.count ?? 0
+    return count > previous ? [{ quest, count, id }] : []
   })
 }
 

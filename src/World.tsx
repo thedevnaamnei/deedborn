@@ -1,12 +1,15 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { AvatarArt } from './AvatarArt'
+import { CharacterArt } from './AvatarArt'
 import { enemyArt, guildHall, guildmaster, mapArt, mayorArt } from './art'
-import { activeWeapon, type Character } from './game'
-import { availableEncounters, dungeonResetRemaining, encounterEnemy, encounterExperience, isDungeon, isTown, maps, recommendedFieldLevels, type Encounter, type MapId, type TownId } from './world-data'
+import type { Character } from './game'
+import { availableEncounters, availableMapLinks, dungeonResetRemaining, encounterEnemy, encounterExperience, isDungeon, isTown, maps, recommendedFieldLevels, type Encounter, type MapId, type TownId } from './world-data'
 import { RecoveryMeters, useRecoveredVitals } from './ui'
 import { QuestTracker } from './QuestUi'
 import { mayors, mayorsJobs, type QuestId } from './quests'
 import { AudioToggle } from './game-audio'
+import { dungeonBranches, expeditionRoutes, type DungeonBranch } from './expeditions'
+import { forgeMaterials } from './forge-data'
+import { townDevelopment } from './town-developments'
 
 interface StatusProps {
   busy: boolean
@@ -40,7 +43,7 @@ export function GuildScene({ character, busy, error, conflict, onFinish, onQuest
   return <main className="guild-scene" style={{ backgroundImage: `url(${guildHall})` }}>
     <h1 className="map-title">Ashford Guild Hall</h1>
     <div className="guild-stage">
-      <AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="guild-player" />
+      <CharacterArt character={character} className="guild-player" />
       <img className="guildmaster" src={guildmaster} alt="Guildmaster Elowen" />
     </div>
     <section className="guild-dialogue paper" aria-label="Guild conversation">
@@ -64,6 +67,7 @@ export function TownMap({ character, busy, error, conflict, notice, onReload, on
   const map = maps[town]
   const mayor = mayors[town]
   const jobs = mayorsJobs(character, town)
+  const development = townDevelopment(character, town)
   const locked = busy || conflict
   return <main className={`map-page town-map town-${town}`} style={{ backgroundImage: `url(${mapArt[town]})` }}>
     <MapHeader name={map.name} description="Safe town" character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} onCharacter={onCharacter} onAbandonQuest={onAbandonQuest} guildMail={guildMail} />
@@ -79,13 +83,18 @@ export function TownMap({ character, busy, error, conflict, notice, onReload, on
       <button className="map-marker marker-smith" disabled={locked} onClick={onBlacksmith}><strong>Blacksmith</strong><span>Forge equipment</span></button>
       <button className="map-marker marker-store" disabled={locked} onClick={onStore}><strong>General Store</strong><span>Buy and sell</span></button>
       {town === 'ashford' && <button className="map-marker marker-gate" disabled={locked} onClick={() => onTravel('north-road')}><strong>North Gate</strong><span>Travel to North Road ›</span></button>}
+      {development && <button className="town-landmark" type="button" disabled={locked}
+        title={development.description} onClick={() => development.route ? onTravel(development.route) : onStore()}>
+        <span className={`landmark-art landmark-${development.landmark}`} aria-hidden="true" />
+        <span className="town-npc-label"><strong>{development.name}</strong><small>{development.route ? `Travel to ${maps[development.route].name} ›` : 'Extra gear at the store ›'}</small></span>
+      </button>}
     </div>
     {character.mapId !== 'ashford' && <MapLinks character={character} locked={locked} onTravel={onTravel} />}
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
   </main>
 }
 
-export function FieldMap({ character, busy, error, conflict, notice, onReload, onTravel, onEncounter, onSaveAndExit, onInventory, onTree, onCharacter, onAbandonQuest, guildMail, storyMarker }: MapStatusProps & TravelProps & { onEncounter: (encounter: Encounter) => void }) {
+export function FieldMap({ character, busy, error, conflict, notice, onReload, onTravel, onEncounter, onBranch, onSaveAndExit, onInventory, onTree, onCharacter, onAbandonQuest, guildMail, storyMarker }: MapStatusProps & TravelProps & { onEncounter: (encounter: Encounter) => void; onBranch: (branch: DungeonBranch) => void }) {
   const map = maps[character.mapId]
   if (map.kind === 'town') return null
   const levels = recommendedFieldLevels(map.encounters)
@@ -93,7 +102,10 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
   const locked = busy || conflict
   const remaining = availableEncounters(map, character)
   const overleveled = levels && character.level > levels[1]
-  const status = overleveled ? 'Above recommended level · No encounters' : remaining.length ? `${remaining.length} encounters left` : 'Area cleared'
+  const branchInfo = isDungeon(character.mapId) ? expeditionRoutes[character.mapId] : undefined
+  const forkOpen = character.cleared.includes(map.encounters[0].id)
+  const status = overleveled ? 'Above recommended level · No encounters'
+    : remaining.length ? `${remaining.length} encounters left` : branchInfo && !character.dungeonBranch ? 'Choose a passage' : 'Area cleared'
   return <main className="map-page field-map" style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
     <MapHeader name={map.name} description={`${map.kind === 'dungeon' ? 'Dungeon loot · Standard XP · ' : ''}${range} · ${status}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} onCharacter={onCharacter} onAbandonQuest={onAbandonQuest} guildMail={guildMail} />
     {storyMarker && <div className="map-story">{storyMarker}</div>}
@@ -109,6 +121,15 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
         </button>
       })}
     </div>
+    {branchInfo && !overleveled && <section className="dungeon-fork paper" aria-label="Dungeon passages">
+      {character.dungeonBranch ? <p><strong>{branchInfo[character.dungeonBranch]}</strong> · {remaining.some(encounter => encounter.branch) ? 'Defeat the passage guard to reach the boss.' : 'Passage cleared'}</p>
+        : forkOpen ? <>
+          <h2>Choose a Passage</h2>
+          <div className="fork-paths">{dungeonBranches.map(branch => <button key={branch} className="button fork-path" type="button" disabled={locked} onClick={() => onBranch(branch)}>
+            <strong>{branchInfo[branch]}</strong><small>{branch === 'workings' ? `Heavy opener · ${forgeMaterials[branchInfo.gem].name} and Silver Wire` : 'Guard and counter · Regional shield or jewelry'}</small>
+          </button>)}</div>
+        </> : <p>Clear {map.encounters[0].place} to reach the fork.</p>}
+    </section>}
     <MapLinks character={character} locked={locked} onTravel={onTravel} />
     <SaveNotice busy={busy} error={error} notice={notice} conflict={conflict} onReload={onReload} />
   </main>
@@ -116,7 +137,7 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
 
 function MapLinks({ character, locked, onTravel }: TravelProps & { character: Character; locked: boolean }) {
   const [now, setNow] = useState(Date.now)
-  const { links } = maps[character.mapId]
+  const links = availableMapLinks(character)
   const hasTimer = links.some(id => isDungeon(id) && dungeonResetRemaining(character, id, now) > 0)
   useEffect(() => {
     if (!hasTimer) return

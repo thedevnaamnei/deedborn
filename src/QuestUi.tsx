@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { AvatarArt } from './AvatarArt'
+import { CharacterArt } from './AvatarArt'
 import { enemyArt, guildmaster, mayorArt } from './art'
-import { activeWeapon, equipmentInfo, equippedItem, LEVEL_CAP, lootDetails, qualities, stats, xpForLevel, type Character, type ItemReward } from './game'
-import { activeQuestIds, canAcceptQuest, canReachTargets, mayors, npcName, npcTown, questFor, questIds, questProgressCount, questReward, type QuestId, type QuestNpc } from './quests'
-import { Coins, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
+import { LEVEL_CAP, lootDetails, qualities, stats, xpForLevel, type Character, type ItemReward } from './game'
+import { equipmentIn, equipmentSlotLabels, equipmentSlots, isTwoHanded, type EquipmentSlot } from './equipment'
+import { activeQuestIds, canAcceptQuest, mayors, npcName, npcTown, questFor, questIds, questProgressCount, questReward, questSupplies, type QuestId, type QuestNpc } from './quests'
+import { Coins, Icon, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
 import { maps } from './world-data'
 import { chapters, currentStory, storyDestination, storyLevel, storySteps, type StoryStep } from './story'
 
@@ -71,6 +72,12 @@ function recipientLabel(npc: QuestNpc) {
   return `${npcName(npc)} in ${maps[npcTown(npc)].name}`
 }
 
+function questObjective(character: Character, id: QuestId) {
+  const quest = questFor(id)
+  const supplies = questSupplies(character, id)
+  return supplies?.substitute ? `Deliver ${supplies.count} ${lootDetails({ ...supplies.item, count: supplies.count }).name} as supplies for the patrol` : quest.objective
+}
+
 function rewardLabel(item: ItemReward) {
   const details = lootDetails(item)
   const prefix = 'count' in item && item.count > 1 ? `${item.count} × ` : ''
@@ -112,14 +119,13 @@ export function QuestDialogue({ npc, character, busy, conflict, error, notice, o
         const count = questProgressCount(character, id)
         const ready = !!state && !state.completed && count === quest.count
         const available = quest.giver === npc && canAcceptQuest(character, id)
-        const targetsOutleveled = count < quest.count && !canReachTargets(quest, character.level)
         return <li key={id}>
           <article className="quest-entry">
             <header><h3>{quest.title}</h3><span>{quest.repeatable && 'Repeatable · '}Lv. {quest.level}</span></header>
             <p>{quest.briefing}</p>
-            <p className="quest-objective">{quest.objective} · {count}/{quest.count}</p>
+            <p className="quest-objective">{questObjective(character, id)} · {count}/{quest.count}</p>
             <p className="quest-destination">{quest.maps && `${quest.maps.map(map => maps[map].name).join(' or ')} · `}Return to {recipientLabel(quest.recipient)}</p>
-            {targetsOutleveled && <p className="quest-destination">You have outleveled the target areas. Their monsters no longer spawn.</p>}
+            {questSupplies(character, id)?.substitute && <p className="quest-destination">The patrol accepts supplies once you outlevel its hunting grounds.</p>}
             <footer><div>
               <span>{character.level < LEVEL_CAP ? `${reward.xp} XP · ` : ''}{reward.coins} coins</span>
               {!!reward.items.length && <ul className="quest-reward-items" aria-label="Item rewards">{reward.items.map(item => <li key={`${item.kind}-${item.id}`}>{rewardLabel(item)}</li>)}</ul>}
@@ -176,9 +182,8 @@ export function QuestTracker({ character, onAbandon, locked }: {
         const ready = count === quest.count
         return <li key={id}>
           <h3>{quest.title}</h3>
-          <p>{quest.objective} · <strong>{count}/{quest.count}</strong></p>
+          <p>{questObjective(character, id)} · <strong>{count}/{quest.count}</strong></p>
           <p className="quest-destination">{ready ? `Ready to turn in to ${recipientLabel(quest.recipient)}.` : quest.maps?.map(map => maps[map].name).join(' or ') ?? `Deliver to ${recipientLabel(quest.recipient)}.`}</p>
-          {!ready && !canReachTargets(quest, character.level) && <p className="quest-destination">Targets outleveled.</p>}
           {onAbandon && (confirm === id
             ? <div className="quest-confirm"><span>Discard this quest’s progress?</span><button className="button small" disabled={locked} onClick={() => { onAbandon(id); setConfirm(null) }}>Abandon Quest</button><button className="button quiet small" onClick={() => setConfirm(null)}>Keep Quest</button></div>
             : <button className="quest-abandon" disabled={locked} onClick={() => setConfirm(id)} aria-label={`Abandon ${quest.title}`}>Abandon</button>)}
@@ -188,15 +193,14 @@ export function QuestTracker({ character, onAbandon, locked }: {
   </>
 }
 
-export function CharacterDetails({ character, onClose, onInventory, onTree }: {
-  character: Character; onClose: () => void; onInventory: () => void; onTree: () => void
+export function CharacterDetails({ character, onClose, onInventory, onSlot, onTree }: {
+  character: Character; onClose: () => void; onInventory: () => void; onSlot: (slot: EquipmentSlot) => void; onTree: () => void
 }) {
   const vitals = useRecoveredVitals(character)
   const values = stats(character)
-  const equipment = (['weapon', 'armor'] as const).map(kind => equipmentInfo(character, equippedItem(character, kind)))
   return <PaperDialog title={character.name} className="character-dialog" onClose={onClose}>
     <div className="character-dialog-body">
-      <div className="character-dialog-art"><AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} /></div>
+      <div className="character-dialog-art"><CharacterArt character={character} /></div>
       <div>
         <p className="character-level">Level {character.level} · {maps[character.mapId].name}</p>
         {character.level < LEVEL_CAP && <Progress label="Experience" value={character.xp} max={xpForLevel(character.level)} className="xp-meter" />}
@@ -204,10 +208,17 @@ export function CharacterDetails({ character, onClose, onInventory, onTree }: {
         <dl className="stats"><div><dt>Max Health</dt><dd>{values.health}</dd></div><div><dt>Max Mana</dt><dd>{values.mana}</dd></div>
           <div><dt>Attack Power</dt><dd>{values.power}</dd></div><div><dt>Armor</dt><dd>{values.armor}</dd></div>
           <div><dt>Crit Chance</dt><dd>{values.critChance}%</dd></div><div><dt>Crit Damage</dt><dd>{values.critDamage}%</dd></div></dl>
-        <dl className="character-equipment">
-          {equipment.map((item, index) => <div key={index}><dt>{index === 0 ? 'Weapon' : 'Armor'}</dt><dd>{item?.name}{item?.rank ? ` +${item.rank}` : ''}</dd></div>)}
-          <div><dt>Unspent skill points</dt><dd>{character.level - character.learned.length}</dd></div>
-        </dl>
+        <div className="character-loadout" role="group" aria-label="Equipment slots">
+          {equipmentSlots.map(slot => {
+            const item = equipmentIn(character, slot)
+            const icon = item?.icon ?? (slot === 'right' || slot === 'left' ? 'weapon' : slot === 'ring1' || slot === 'ring2' ? 'ring' : slot)
+            return <button type="button" className={`button loadout-slot ${item ? `quality-${item.quality}` : ''}`} key={slot} onClick={() => onSlot(slot)}>
+              <Icon kind={icon} /><span><small>{equipmentSlotLabels[slot]}{item && isTwoHanded(item) && ' · Both hands'}</small>
+                <strong>{item?.name ?? 'Empty'}{item?.rank ? ` +${item.rank}` : ''}</strong></span>
+            </button>
+          })}
+        </div>
+        <p className="character-level">{character.level - character.learned.length} unspent skill points</p>
         <Coins amount={character.coins} />
       </div>
     </div>

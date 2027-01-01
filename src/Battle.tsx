@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
-import { AvatarArt } from './AvatarArt'
+import { CharacterArt } from './AvatarArt'
 import { battleArt, enemyArt } from './art'
-import { actionDetails, actionIcon, actionName, activeWeapon, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, weapons, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
+import { actionDetails, actionHandLabel, actionIcon, actionName, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, weaponForAction, weapons, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
 import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials, maps, type Encounter } from './world-data'
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
@@ -9,6 +9,7 @@ import { QuestTracker } from './QuestUi'
 import { questChanges } from './quests'
 import { CombatEffect, combatCue, type CombatCue } from './CombatEffects'
 import { AudioToggle, playCombatSound } from './game-audio'
+import { expeditionRoutes } from './expeditions'
 
 interface PendingTurn { state: BattleState; loot: readonly LootItem[]; leave?: boolean }
 
@@ -48,6 +49,14 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
   const rewardXP = character.level === LEVEL_CAP ? 0 : encounterExperience(encounter)
   const rewardSaved = battle.outcome === 'victory' && !pending
   const progress = rewardSaved ? questChanges(character, savedCharacter) : []
+  const relic = rewardSaved && encounter.branch && encounter.dungeon && !character.relics[encounter.dungeon]
+    && savedCharacter.relics[encounter.dungeon] === 'damaged' ? expeditionRoutes[encounter.dungeon] : undefined
+  const inventoryForLoot = (item: LootItem): InventoryItem => {
+    if (item.kind === 'potion' || item.kind === 'forgeMaterial') return item
+    const gear = savedCharacter.gear.find(piece => Number(piece.id.slice(2)) >= character.nextGearId
+      && piece.catalog?.kind === item.kind && piece.catalog.id === item.id)
+    return gear ? { kind: 'equipment', id: gear.id } : item
+  }
   const maximum = stats(character)
   const lastEntry = battle.log.at(-1)!
 
@@ -92,7 +101,8 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
   function act(action: Action) {
     if (busy.current || pending || !canUseAction(character, battle, action)) return
     const next = playTurn(character, enemy, battle, action)
-    const cue = combatCue(action, weapons[activeWeapon(character)].style)
+    const weapon = weaponForAction(character, action)?.weapon
+    const cue = combatCue(action, weapon ? weapons[weapon].style : 'sword')
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const playerDuration = reduced ? 0 : 340
     const trollDuration = reduced ? 0 : 275
@@ -156,7 +166,7 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
           {battle.buffs.power && <span>+{battle.buffs.power.amount} Attack · {battle.buffs.power.turns} left</span>}
         </div>}
         <div className={`fighter hero-fighter${stage === 'player' ? ` move-${played}` : stage === 'troll' && !intent.guard ? played === 'brace' ? ' hold-shield' : ' take-hit' : ''}${battle.outcome === 'defeat' ? ' down' : ''}`}>
-          <div className="ground-shadow" /><AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="hero-sprite" />
+          <div className="ground-shadow" /><CharacterArt character={character} className="hero-sprite" />
         </div>
         <div className={`fighter troll-fighter${enemy.id === 'goblin' ? ' goblin-fighter' : ''}${stage === 'troll' ? intent.guard ? ' hold-shield' : ' move-troll' : stage === 'player' && /^(blade|cleave|thrust|arrow|arcane|ember|bash|trip)$/.test(played) ? ' foe-recoil' : ''}${battle.outcome === 'victory' ? ' down' : ''}`}>
           {!stage && !battle.outcome && intent.heavy && <div className="warning-marks" aria-hidden="true"><i /><i /><i /></div>}
@@ -177,15 +187,19 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
           {!!progress.length && <ul className="battle-quest-progress" aria-label="Quest progress">{progress.map(({ quest, count, id }) =>
             <li key={id}>{quest.item ? `Found ${quest.item} · ` : ''}{quest.title} · {count}/{quest.count}{count === quest.count ? ' · Ready to turn in' : ''}</li>
           )}</ul>}
+          {relic && <p className="relic-found"><Icon kind={relic.relicKind} /> <strong>Damaged {relic.relic}</strong> · Visit a blacksmith to restore it.</p>}
           {rewardSaved && loot.length > 0 && <ul className="loot-list" aria-label="Item drops">{loot.map((item, index) => {
             const details = lootDetails(item)
-            const spare = (item.kind === 'weapon' || item.kind === 'armor') && gearCount(character, item) > 0
-            return <li key={`${item.kind}-${item.id}-${index}`}><button className="loot-slip" onClick={() => onInventory(item)}><Icon kind={details.icon} /> <strong>{details.name}</strong>{item.kind === 'forgeMaterial' && <small>×{item.count}</small>}{spare && <small>Spare copy</small>}</button></li>
+            const spare = item.kind !== 'potion' && item.kind !== 'forgeMaterial' && gearCount(character, item) > 0
+            return <li key={`${item.kind}-${item.id}-${index}`}><button className="loot-slip" onClick={() => onInventory(inventoryForLoot(item))}><Icon kind={details.icon} /> <strong>{details.name}</strong>{item.kind === 'forgeMaterial' && <small>×{item.count}</small>}{spare && <small>Spare copy</small>}</button></li>
           })}</ul>}
           {saveError && <p className="battle-error" role="alert">{saveError.message}</p>}
         </div>
         {saveControls ?? <div className="battle-result-actions">
-            {rewardSaved && !encounter.story && <button className="button" onClick={() => onInventory(loot.at(-1) ?? { kind: 'material', id: 'scrap' })}>Open Inventory</button>}
+            {rewardSaved && !encounter.story && <button className="button" onClick={() => {
+              const item = loot.at(-1)
+              onInventory(item ? inventoryForLoot(item) : { kind: 'material', id: 'scrap' })
+            }}>Open Inventory</button>}
             <button className="button primary" disabled={!!pending} onClick={onLeave}>{pending ? 'Saving progress…' : battle.outcome === 'defeat' ? `Return to ${maps[character.lastTown].name}` : `Return to ${maps[character.mapId].name}`}</button>
           </div>}
       </div> : <div className="battle-controls paper">
@@ -194,7 +208,8 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
           <div className="skill-strip" ref={skillStrip} aria-label="Available skills">
             {choices.map(id => <button key={id} data-skill={id} data-highlighted={detail === id} className={`skill-card${canUseAction(character, battle, id) ? '' : ' spent'}`} aria-pressed={selected === id} disabled={!!stage || !!pending}
               onClick={event => chooseMove(id, event)} onMouseEnter={() => setInspected(id)} onMouseLeave={() => setInspected(null)} onFocus={() => setInspected(id)} onBlur={() => setInspected(null)}>
-              <Icon kind={actionIcon(id)} /><strong>{actionName(character, id)}</strong>{isPotion(id) && <small className="skill-stock">{battle.potions[id]}</small>}
+              <Icon kind={actionIcon(id)} /><strong>{actionName(character, id)}</strong>
+              {isPotion(id) ? <small className="skill-stock">{battle.potions[id]}</small> : <small className="skill-hand">{actionHandLabel(character, id)}</small>}
             </button>)}
             {!choices.length && <p className="no-skills">No skills match.</p>}
           </div>

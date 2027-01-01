@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import licenseUrl from '../LICENSE.txt?url&no-inline'
-import { AvatarArt } from './AvatarArt'
+import { CharacterArt } from './AvatarArt'
 import { Battle } from './Battle'
 import { Blacksmith } from './Blacksmith'
 import { GeneralStore } from './GeneralStore'
@@ -10,18 +10,19 @@ import { SkillTree } from './SkillTree'
 import { CharacterDetails, GuildMail, QuestDialogue, StoryDialogue } from './QuestUi'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, deedbornLogo, loadGameArt, loadImage, mapArt } from './art'
-import { activeWeapon, advanceStory, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { advanceStory, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
 import { abandonQuest, acceptQuest, availableGuildQuests, questFor, readGuildLetters, type QuestId, type QuestNpc } from './quests'
-import { attemptForge } from './forge'
+import { attemptForge, restoreRelic } from './forge'
 import { useInstallPrompt } from './install'
-import { moldFor, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
-import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
-import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
+import { type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
+import type { EquipmentSlot, RelicTrait } from './equipment'
+import { availableEncounters, availableMapLinks, chooseDungeonBranch, isTown, maps, travelToMap, type DungeonId, type Encounter, type MapId } from './world-data'
+import { readSave, readSaveSlots, SaveConflict, writeSave, type SaveRecord, type SaveSlot, type SaveSlotEntry } from './saves'
 import { atStoryDestination, currentStory, storyLetter, storySteps } from './story'
 import { AudioToggle, battleMusic, mapMusic, setGameMusic, startGameAudio } from './game-audio'
 
 type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | 'smith' | Checkpoint
-type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
+type GameLaunch = { kind: 'new'; slot: SaveSlot; character: Character; expectedRevision: number | null } | { kind: 'load'; slot: SaveSlot }
 type LandscapeOrientation = ScreenOrientation & { lock?: (orientation: 'landscape') => Promise<void> }
 
 function minimumLoadTime() {
@@ -35,9 +36,13 @@ function errorText(error: unknown) {
 export function App() {
   const [screen, setScreen] = useState<Screen>('title')
   const [save, setSave] = useState<SaveRecord | null>(null)
+  const [slots, setSlots] = useState<SaveSlotEntry[]>([])
+  const [selectedSlot, setSelectedSlot] = useState<SaveSlot>(1)
+  const [activeSlot, setActiveSlot] = useState<SaveSlot>(1)
   const [launch, setLaunch] = useState<GameLaunch | null>(null)
   const [hunt, setHunt] = useState<{ character: Character; encounter: Encounter } | null>(null)
   const [inventoryItem, setInventoryItem] = useState<InventoryItem>()
+  const [inventorySlot, setInventorySlot] = useState<EquipmentSlot>()
   const [lastForged, setLastForged] = useState<string | null>(null)
   const [treeBack, setTreeBack] = useState<Screen>('town')
   const [notice, setNotice] = useState('')
@@ -54,6 +59,7 @@ export function App() {
   const mapId = save?.character.mapId
   const lastStoryScene = save?.character.storyStep === storySteps.length - 1
   const { canInstall, install, installInstructions } = useInstallPrompt()
+  const selectedSave = slots.find(entry => entry.slot === selectedSlot)
 
   useEffect(() => {
     if (screen === 'hunt' && hunt) setGameMusic(battleMusic(hunt.encounter))
@@ -112,8 +118,11 @@ export function App() {
     setEpilogue(false)
     setScreen('startup')
     try {
-      const [record] = await Promise.all([readSave(), minimumLoadTime()])
-      setSave(record)
+      const [characters] = await Promise.all([readSaveSlots(), minimumLoadTime()])
+      setSlots(characters)
+      setSelectedSlot(slot => characters.find(entry => entry.slot === slot && !entry.unavailable)?.slot
+        ?? characters.find(entry => entry.record)?.slot ?? characters.find(entry => !entry.unavailable)?.slot ?? 1)
+      setSave(null)
       setScreen('menu')
     } catch (error) {
       setError(errorText(error))
@@ -133,14 +142,16 @@ export function App() {
       let record: SaveRecord
       if (next.kind === 'new') {
         await Promise.all([loadGameArt(), minimumLoadTime()])
-        record = await writeSave(next.character, next.expectedRevision)
+        record = await writeSave(next.character, next.expectedRevision, next.slot)
       } else {
-        const [loaded] = await Promise.all([readSave(), loadGameArt(), minimumLoadTime()])
+        const [loaded] = await Promise.all([readSave(next.slot), loadGameArt(), minimumLoadTime()])
         if (!loaded) throw new Error('There is no local game to load.')
         await loadImage(mapArt[loaded.character.mapId])
         record = loaded
       }
       setSave(record)
+      setActiveSlot(next.slot)
+      setSlots(previous => previous.map(entry => entry.slot === next.slot ? { ...entry, record } : entry))
       setNotice(next.kind === 'new' ? 'Character created · Saved' : 'Checkpoint loaded')
       setScreen(record.character.checkpoint)
     } catch (error) {
@@ -159,7 +170,9 @@ export function App() {
     try {
       const updated = character.vitals === save.character.vitals ? carryVitals(save.character, character) : character
       if (updated.mapId !== save.character.mapId) await loadImage(mapArt[updated.mapId]).catch(() => undefined)
-      setSave(await writeSave(updated, save.revision))
+      const record = await writeSave(updated, save.revision, activeSlot)
+      setSave(record)
+      setSlots(previous => previous.map(entry => entry.slot === activeSlot ? { ...entry, record } : entry))
       setNotice(message)
       if (destination === 'menu') showMainMenu()
       else if (destination) setScreen(destination)
@@ -181,7 +194,7 @@ export function App() {
       const character = state.outcome === 'victory'
         ? hunt.encounter.story ? advanceStory(current, 'field', hunt.encounter.id) : claimEncounter(current, hunt.encounter, loot)
         : state.outcome === 'defeat' ? travelToMap(current, current.lastTown) : current
-      setSave(await writeSave(character, save.revision))
+      setSave(await writeSave(character, save.revision, activeSlot))
       setNotice(character.level > current.level ? `Level ${character.level} reached · Skill points available · Saved` : state.outcome === 'victory' ? 'Encounter reward collected · Saved' : '')
     } finally {
       operation.current = false
@@ -191,15 +204,15 @@ export function App() {
   function travel(destination: MapId) {
     if (!save) return
     const character = save.character
-    const current = maps[character.mapId]
-    if (!(current.links as readonly MapId[]).includes(destination) && !(character.checkpoint === 'guild' && destination === 'ashford')) return
+    if (!availableMapLinks(character).includes(destination) && !(character.checkpoint === 'guild' && destination === 'ashford')) return
     const next = travelToMap(character, destination)
     void persist(next, '', next.checkpoint)
   }
 
-  function openInventory(item?: InventoryItem) {
+  function openInventory(item?: InventoryItem, slot?: EquipmentSlot) {
     setShowCharacter(false)
     setInventoryItem(item)
+    setInventorySlot(slot)
     setHunt(null)
     setScreen('inventory')
   }
@@ -257,8 +270,16 @@ export function App() {
     if (!save || operation.current || conflict) return
     const result = attemptForge(save.character, mold, mix, quantities, special)
     if (!result) return
-    const message = result.gear ? `${qualities[result.gear.quality].name} ${moldFor(mold).name} · Lv. ${result.gear.level} · Saved` : 'The item broke. The selected materials were consumed · Saved'
+    const message = result.gear ? `${qualities[result.gear.quality].name} ${result.gear.name} · Lv. ${result.gear.level} · Saved` : 'The item broke. The selected materials were consumed · Saved'
     if (await persist(result.character, message)) setLastForged(result.gear?.id ?? null)
+  }
+
+  async function restore(relic: DungeonId, trait: RelicTrait) {
+    if (!save || operation.current || conflict) return
+    const result = restoreRelic(save.character, relic, trait)
+    if (!result) return
+    const gear = result.received[0]
+    if (await persist(result.character, `${gear.name} restored · Saved`)) setLastForged(gear.id)
   }
 
   if (screen === 'title') return <main className="title-screen" style={{ backgroundImage: `linear-gradient(#40302312, #553b2a2b), url(${clearing})` }}>
@@ -273,7 +294,7 @@ export function App() {
         <a className="title-download" href={`${import.meta.env.BASE_URL}downloads/deedborn-soundtrack.zip`} download="Deedborn Original Soundtrack.zip">Download Music <span aria-hidden="true">↓</span></a>
       </nav>
       <small className="title-release">
-        <span>Version 1.0.1</span>
+        <span>Version 1.1.0</span>
         <span aria-hidden="true">·</span>
         <a href={licenseUrl} target="_blank" rel="noopener">© 2027 Sayantan Bakshi</a>
       </small>
@@ -282,33 +303,44 @@ export function App() {
 
   if (screen === 'startup') return <Loading title="Opening Deedborn" status="Checking local saves…" error={error} onRetry={enterMenu} onBack={() => setScreen('title')} />
 
-  if (screen === 'loading' && launch) return <Loading title="The road ahead" status={`Preparing ${maps[launch.kind === 'new' ? launch.character.mapId : save?.character.mapId ?? 'ashford'].name}…`} error={error}
-    character={launch.kind === 'new' ? launch.character : save?.character} onRetry={conflict ? undefined : () => launchGame(launch)} onBack={enterMenu} />
+  if (screen === 'loading' && launch) {
+    const character = launch.kind === 'new' ? launch.character : slots.find(entry => entry.slot === launch.slot)?.record?.character
+    return <Loading title="The road ahead" status={`Preparing ${maps[character?.mapId ?? 'ashford'].name}…`} error={error}
+      character={character} onRetry={conflict ? undefined : () => launchGame(launch)} onBack={enterMenu} />
+  }
 
   if (screen === 'menu') return <main className="menu-screen" style={{ backgroundImage: `linear-gradient(#59443525, #4d35263b), url(${clearing})` }}>
-    <section className="menu-sheet paper">
+    <section className="menu-sheet roster-sheet paper">
       <h1 className="brand-heading"><img src={deedbornLogo} alt="Deedborn" width="2172" height="724" /></h1>
+      <div className="save-roster" role="group" aria-label="Character slots">
+        {slots.map(({ slot, record, unavailable }) => <button key={slot} type="button" className="button save-slot" aria-pressed={selectedSlot === slot}
+          disabled={unavailable} onClick={() => setSelectedSlot(slot)}>
+          <small>Slot {slot}</small>
+          <strong>{record?.character.name ?? (unavailable ? 'Unavailable' : 'Empty')}</strong>
+          {record && <span>Lv. {record.character.level} · {record.character.checkpoint === 'guild' ? 'Guild Hall' : maps[record.character.mapId].name}</span>}
+        </button>)}
+      </div>
       <div className="menu-actions">
-        <button className="button primary" onClick={() => {
+        <button className="button primary" disabled={!selectedSave || selectedSave.unavailable} onClick={() => {
           requestPlayDisplay()
-          if (save) setConfirmNew(true)
+          if (selectedSave?.record) setConfirmNew(true)
           else setScreen('creator')
         }}>New Game <span aria-hidden="true">›</span></button>
-        <button className="button" disabled={!save} onClick={() => {
+        <button className="button" disabled={!selectedSave?.record} onClick={() => {
           requestPlayDisplay()
-          void launchGame({ kind: 'load' })
+          void launchGame({ kind: 'load', slot: selectedSlot })
         }}>Load Game <span aria-hidden="true">›</span></button>
-        <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${save.character.checkpoint === 'guild' ? 'Ashford Guild Hall' : maps[save.character.mapId].name}` : 'No saved game'}</p>
         {canInstall && <button className="button quiet menu-install" onClick={() => void install()}>Install Deedborn</button>}
         {installInstructions && <p className="menu-install-help" role="status">{installInstructions}</p>}
         <button className="button menu-exit" onClick={() => setScreen('title')}>Exit</button>
         <div className="menu-audio"><AudioToggle /></div>
       </div>
     </section>
-    {confirmNew && <ReplaceDialog onCancel={() => { setConfirmNew(false); leavePlayDisplay() }} onConfirm={() => { setConfirmNew(false); setScreen('creator') }} />}
+    {confirmNew && selectedSave?.record && <ReplaceDialog characterName={selectedSave.record.character.name} slot={selectedSlot}
+      onCancel={() => { setConfirmNew(false); leavePlayDisplay() }} onConfirm={() => { setConfirmNew(false); setScreen('creator') }} />}
   </main>
 
-  if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
+  if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', slot: selectedSlot, character, expectedRevision: selectedSave?.record?.revision ?? null })} />
 
   const guildQuests = save ? availableGuildQuests(save.character) : []
   const storyMail = save ? storyLetter(save.character) : undefined
@@ -326,7 +358,8 @@ export function App() {
   const storyDialog = showStory && step && <StoryDialogue step={step} error={error} busy={saving} conflict={conflict} onAdvance={continueStory} onClose={() => setShowStory(false)} onReload={enterMenu} />
   const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu'),
     onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon'), guildMail, storyMarker }
-  const sheet = showCharacter && <CharacterDetails character={save.character} onClose={() => setShowCharacter(false)} onInventory={mapStatus.onInventory} onTree={mapStatus.onTree} />
+  const sheet = showCharacter && <CharacterDetails character={save.character} onClose={() => setShowCharacter(false)} onInventory={mapStatus.onInventory}
+    onSlot={slot => openInventory(undefined, slot)} onTree={mapStatus.onTree} />
   const questDialog = questNpc && <QuestDialogue npc={questNpc} character={save.character} busy={saving} conflict={conflict} error={error} notice={notice}
     onAccept={id => changeQuest(id, 'accept')} onTurnIn={id => changeQuest(id, 'turn-in')} onReload={enterMenu} onClose={() => setQuestNpc(null)} />
 
@@ -336,6 +369,7 @@ export function App() {
       if (save.character.checkpoint === 'guild') travel('ashford')
       else setScreen('town')
     }} />
+    {sheet}
     {questDialog}
     {storyDialog}
   </>
@@ -349,13 +383,16 @@ export function App() {
   </>
 
   if (screen === 'smith' && isTown(save.character.mapId)) return <Blacksmith character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error}
-    conflict={conflict} onForge={forge} onBack={() => setScreen('town')} onInventory={() => openInventory(lastForged ? { kind: 'forged', id: lastForged } : undefined)} onReload={enterMenu} />
+    conflict={conflict} onForge={forge} onRestore={restore} onBack={() => setScreen('town')} onInventory={() => openInventory(lastForged ? { kind: 'equipment', id: lastForged } : undefined)} onReload={enterMenu} />
 
   if (screen === 'store' && isTown(save.character.mapId)) return <GeneralStore character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error} conflict={conflict}
     onTrade={(character, message) => persist(character, message)} onBack={() => setScreen('town')} onInventory={() => openInventory()} onReload={enterMenu} />
 
   if (screen === 'field') return <>
-    <FieldMap {...mapStatus} onTravel={travel} onEncounter={encounter => {
+    <FieldMap {...mapStatus} onTravel={travel} onBranch={branch => {
+      const next = chooseDungeonBranch(save.character, branch)
+      if (next !== save.character) void persist(next, 'Passage chosen · Saved')
+    }} onEncounter={encounter => {
       const map = maps[save.character.mapId]
       if (saving || conflict || map.kind === 'town' || !availableEncounters(map, save.character).includes(encounter)) return
       setHunt({ character: save.character, encounter })
@@ -366,7 +403,7 @@ export function App() {
     {storyDialog}
   </>
 
-  if (screen === 'inventory') return <Inventory character={save.character} initialItem={inventoryItem} busy={saving} notice={notice} error={error} conflict={conflict}
+  if (screen === 'inventory') return <Inventory character={save.character} initialItem={inventoryItem} initialSlot={inventorySlot} busy={saving} notice={notice} error={error} conflict={conflict}
     onChange={(character, message) => persist(character, message)} onSave={exit => persist(save.character, 'Progress saved', exit ? 'menu' : undefined)} onReload={enterMenu}
     onBack={() => setScreen(save.character.checkpoint)} onTree={() => openTree('inventory')} />
 
@@ -379,7 +416,7 @@ export function App() {
 function Loading({ title, status, error, character, onRetry, onBack }: { title: string; status: string; error: string; character?: Character; onRetry?: () => void; onBack: () => void }) {
   return <main className="loading-screen">
     <section className="paper travel-card">
-      {character ? <AvatarArt avatar={character.avatar} weapon={activeWeapon(character)} className="loading-avatar" /> : <div className="seal" aria-hidden="true">D</div>}
+      {character ? <CharacterArt character={character} className="loading-avatar" /> : <div className="seal" aria-hidden="true">D</div>}
       <h1>{title}</h1>
       {error ? <><p role="alert">{error}</p><div className="center-actions"><button className="button" onClick={onBack}>Back</button>{onRetry && <button className="button primary" onClick={onRetry}>Retry</button>}</div></>
         : <><p role="status">{status}</p><div className="loading-track" aria-hidden="true"><i /></div></>}
@@ -387,12 +424,12 @@ function Loading({ title, status, error, character, onRetry, onBack }: { title: 
   </main>
 }
 
-function ReplaceDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+function ReplaceDialog({ characterName, slot, onCancel, onConfirm }: { characterName: string; slot: SaveSlot; onCancel: () => void; onConfirm: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => { dialog.current?.showModal() }, [])
   return <dialog ref={dialog} className="paper replace-dialog" aria-labelledby="replace-title" onCancel={event => { event.preventDefault(); onCancel() }}>
     <h2 id="replace-title">Start a new game?</h2>
-    <p>Your current save will be replaced when the new character enters the guild hall.</p>
+    <p>The new character will replace {characterName} in slot {slot} upon entering the Guild Hall.</p>
     <div className="center-actions"><button className="button" autoFocus onClick={onCancel}>Cancel</button><button className="button primary" onClick={onConfirm}>Create a New Character</button></div>
   </dialog>
 }

@@ -1,13 +1,18 @@
-import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
+import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, type Character } from './game'
 import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
 import { blacksmiths, fitsMold, forgeMaterialIds, forgeMaterials, forgePatternIds, legacyMoldLevel, moldFor, moldIds, validForgeQuantities, type ForgeMaterial, type ForgePatternId, type ForgedGear } from './forge-data'
 import { guildQuestIds, questFor, questIds, type QuestId, type QuestJournal } from './quests'
 import { storySteps } from './story'
+import { originalXpForLevel } from './progression'
+import { migrateEquipment, validEquipment, type EquipmentState, type LegacyEquipment } from './equipment'
+import { dungeonBranches, expeditionRoutes } from './expeditions'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
-const slot = 'current'
-const schemaVersion = 12
+export const saveSlots = [1, 2, 3] as const
+export type SaveSlot = typeof saveSlots[number]
+const saveKeys: Record<SaveSlot, string> = { 1: 'current', 2: 'character-2', 3: 'character-3' }
+const schemaVersion = 13
 
 export interface SaveRecord {
   schemaVersion: typeof schemaVersion
@@ -16,8 +21,11 @@ export interface SaveRecord {
   character: Character
 }
 
-type ForgingState = Pick<Character, 'forgeMaterials' | 'forgedGear' | 'forgedWeapon' | 'forgedArmor' | 'nextForgeId'>
-type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores' | 'quests' | 'guildLettersRead' | 'storyStep' | 'storyLetterRead'> & {
+export type SaveSlotEntry = { slot: SaveSlot; record: SaveRecord | null; unavailable: boolean }
+
+type LegacyCharacter = Omit<Character, keyof EquipmentState | 'dungeonBranch' | 'dungeonDepartedAt' | 'relics'> & LegacyEquipment
+type ForgingState = Pick<LegacyCharacter, 'forgeMaterials' | 'forgedGear' | 'forgedWeapon' | 'forgedArmor' | 'nextForgeId'>
+type OldCharacter = Omit<LegacyCharacter, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores' | 'quests' | 'guildLettersRead' | 'storyStep' | 'storyLetterRead'> & {
   checkpoint: Character['checkpoint'] | 'camp'
   scrap: number
 }
@@ -26,10 +34,10 @@ function emptyForging(): ForgingState {
   return { forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1 }
 }
 
-function migrate(stored: OldCharacter, version: number): Character {
+function migrate(stored: OldCharacter, version: number): LegacyCharacter {
   const checkpoint = stored.checkpoint === 'camp' ? 'town' : stored.checkpoint
   const { scrap, ...previous } = stored
-  const character: Character = {
+  const character: LegacyCharacter = {
     ...previous,
     ...emptyForging(),
     checkpoint,
@@ -47,21 +55,17 @@ function migrate(stored: OldCharacter, version: number): Character {
     ownedWeapons: version < 3 ? [...startingWeapons] : stored.ownedWeapons,
     ownedArmor: version < 4 ? [...startingArmor] : stored.ownedArmor,
     cleared: version < 3 ? [] : stored.cleared,
-    xp: version === 1 ? Math.floor(stored.xp / (40 * stored.level) * xpForLevel(stored.level)) : stored.xp,
+    xp: version === 1 ? Math.floor(stored.xp / (40 * stored.level) * originalXpForLevel(stored.level)) : stored.xp,
     upgrades: { ...startingUpgrades, ...stored.upgrades },
     armorUpgrades: { ...startingArmorUpgrades },
     materials: { ...startingMaterials, scrap },
     coins: version < 5 ? STARTING_COINS : stored.coins,
     potions: version < 5 ? { ...startingPotions } : { ...startingPotions, ...stored.potions },
   }
-  if (version < 5 && armorIds.includes(character.armor) && weaponIds.includes(character.equipped) && Array.isArray(character.learned) && character.learned.every(skill => Object.prototype.hasOwnProperty.call(skills, skill))) {
-    const { health, mana } = stats(character)
-    character.vitals = { health, mana, at: Date.now() }
-  }
   return character
 }
 
-function addGearRanks(character: Character): Character {
+function addGearRanks(character: LegacyCharacter): LegacyCharacter {
   return {
     ...character,
     ...emptyForging(),
@@ -86,27 +90,36 @@ function integerBetween(value: unknown, min: number, max: number): value is numb
 
 function validateSave(value: unknown): SaveRecord | null {
   if (value === undefined) return null
-  const save = value as { schemaVersion: number; revision: number; savedAt: string; character?: Character | OldCharacter } | null
+  const save = value as { schemaVersion: number; revision: number; savedAt: string; character?: Character | LegacyCharacter | OldCharacter } | null
   let character: Character | undefined
-  if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion)) {
-    if (save.schemaVersion === schemaVersion) character = save.character as Character
-    else if (save.schemaVersion >= 9) character = save.character as Character
-    else if (save.schemaVersion === 8) character = { ...save.character as Character, quests: {} }
+  if (save?.character && save.schemaVersion === schemaVersion) character = save.character as Character
+  else if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion - 1)) {
+    let legacy: LegacyCharacter
+    if (save.schemaVersion >= 9) legacy = save.character as LegacyCharacter
+    else if (save.schemaVersion === 8) legacy = { ...save.character as LegacyCharacter, quests: {} }
     else if (save.schemaVersion === 7) {
-      const stored = save.character as Character
-      character = { ...stored, ...emptyForging(), quests: {}, upgrades: { ...startingUpgrades, ...stored.upgrades },
+      const stored = save.character as LegacyCharacter
+      legacy = { ...stored, ...emptyForging(), quests: {}, upgrades: { ...startingUpgrades, ...stored.upgrades },
         armorUpgrades: { ...startingArmorUpgrades, ...stored.armorUpgrades } }
     }
-    else if (save.schemaVersion === 6) character = addGearRanks(save.character as Character)
-    else character = migrate(save.character as OldCharacter, save.schemaVersion)
-    if (save.schemaVersion < 10) character = { ...character, guildLettersRead: [] }
-    if (save.schemaVersion < 11) character = { ...character, storyStep: 0, storyLetterRead: -1,
-      upgrades: { ...startingUpgrades, ...character.upgrades }, armorUpgrades: { ...startingArmorUpgrades, ...character.armorUpgrades } }
-    if (save.schemaVersion < 12 && Array.isArray(character.forgedGear)) character = {
-      ...character,
-      forgedGear: character.forgedGear.map(gear => gear && ({
+    else if (save.schemaVersion === 6) legacy = addGearRanks(save.character as LegacyCharacter)
+    else legacy = migrate(save.character as OldCharacter, save.schemaVersion)
+    if (save.schemaVersion < 10) legacy = { ...legacy, guildLettersRead: [] }
+    if (save.schemaVersion < 11) legacy = { ...legacy, storyStep: 0, storyLetterRead: -1,
+      upgrades: { ...startingUpgrades, ...legacy.upgrades }, armorUpgrades: { ...startingArmorUpgrades, ...legacy.armorUpgrades } }
+    if (save.schemaVersion < 12 && Array.isArray(legacy.forgedGear)) legacy = {
+      ...legacy,
+      forgedGear: legacy.forgedGear.map(gear => gear && ({
         ...gear, level: legacyMoldLevel(gear.mold) ?? 0, quantities: [1, 1],
       })),
+    }
+    if (validLegacyEquipment(legacy)) {
+      const { equipped, armor, ownedWeapons, ownedArmor, spareWeapons, spareArmor, upgrades, armorUpgrades, forgedGear, forgedWeapon, forgedArmor, nextForgeId, ...progress } = legacy
+      character = { ...progress, dungeonBranch: null, dungeonDepartedAt: null, relics: {}, ...migrateEquipment({ equipped, armor, ownedWeapons, ownedArmor, spareWeapons, spareArmor, upgrades, armorUpgrades, forgedGear, forgedWeapon, forgedArmor, nextForgeId }) }
+      if (save.schemaVersion < 5 && Array.isArray(character.learned) && character.learned.every(skill => Object.hasOwn(skills, skill))) {
+        const { health, mana } = stats(character)
+        character.vitals = { health, mana, at: Date.now() }
+      }
     }
   }
   const avatar = character?.avatar
@@ -119,26 +132,23 @@ function validateSave(value: unknown): SaveRecord | null {
     || !integerBetween(character.level, 1, LEVEL_CAP) || !integerBetween(character.xp, 0, max)
     || !Array.isArray(character.learned) || character.learned.length > character.level || new Set(character.learned).size !== character.learned.length
     || !character.learned.every(skill => Object.prototype.hasOwnProperty.call(skills, skill))
-    || !weaponIds.includes(character.equipped) || !armorIds.includes(character.armor)
-    || !Array.isArray(character.ownedWeapons) || (!character.forgedWeapon && !character.ownedWeapons.includes(character.equipped)) || new Set(character.ownedWeapons).size !== character.ownedWeapons.length
-    || !character.ownedWeapons.every(weapon => weaponIds.includes(weapon))
-    || !Array.isArray(character.ownedArmor) || (!character.forgedArmor && !character.ownedArmor.includes(character.armor)) || new Set(character.ownedArmor).size !== character.ownedArmor.length
-    || !character.ownedArmor.every(armor => armorIds.includes(armor))
-    || !validSpares(character.spareWeapons, weaponIds, character.ownedWeapons)
-    || !validSpares(character.spareArmor, armorIds, character.ownedArmor)
+    || !validEquipment(character, LEVEL_CAP)
     || !mapIds.includes(character.mapId) || !isTown(character.lastTown)
     || !['guild', 'town', 'field'].includes(character.checkpoint)
     || (maps[character.mapId].kind === 'town') !== (character.checkpoint !== 'field')
     || !validClears(character.mapId, character.cleared)
+    || (character.dungeonBranch !== null && (!isDungeon(character.mapId) || !dungeonBranches.includes(character.dungeonBranch)))
+    || (character.dungeonDepartedAt !== null && (!isDungeon(character.mapId) || !integerBetween(character.dungeonDepartedAt, 0, max)))
+    || !character.relics || Object.entries(character.relics).some(([id, state]) => !Object.hasOwn(expeditionRoutes, id) || (state !== 'damaged' && state !== 'restored'))
     || !character.dungeons || Object.entries(character.dungeons).some(([id, visit]) =>
-      !mapIds.includes(id as MapId) || !isDungeon(id as MapId) || !visit || !integerBetween(visit.departedAt, 0, max) || !validClears(id as MapId, visit.cleared))
+      !mapIds.includes(id as MapId) || !isDungeon(id as MapId) || !visit || !integerBetween(visit.departedAt, 0, max) || !validClears(id as MapId, visit.cleared)
+      || (visit.branch != null && !dungeonBranches.includes(visit.branch)))
     || !character.stores || Object.entries(character.stores).some(([id, visit]) =>
       !isTown(id as MapId) || !visit || !integerBetween(visit.window, 0, max) || !visit.bought
       || Object.values(visit.bought).some(quantity => !integerBetween(quantity, 1, max)))
-    || !weaponIds.every(id => integerBetween(character.upgrades?.[id], 0, qualities[weapons[id].quality].cap))
-    || !armorIds.every(id => integerBetween(character.armorUpgrades?.[id], 0, qualities[armors[id].quality].cap))
     || !materialIds.every(id => integerBetween(character.materials?.[id], 0, max))
-    || !validForging(character)
+    || !character.forgeMaterials || Object.entries(character.forgeMaterials).some(([id, count]) =>
+      !forgeMaterialIds.includes(id as ForgeMaterial) || !integerBetween(count, 0, max))
     || !validQuests(character.quests)
     || !Array.isArray(character.guildLettersRead) || new Set(character.guildLettersRead).size !== character.guildLettersRead.length
     || !character.guildLettersRead.every(id => guildQuestIds.includes(id))
@@ -172,10 +182,16 @@ function validSpares<Id extends string>(counts: Partial<Record<Id, number>>, ids
     ids.includes(id as Id) && integerBetween(quantity, 0, Number.MAX_SAFE_INTEGER) && (quantity === 0 || owned.includes(id as Id)))
 }
 
-function validForging(character: Character) {
-  const { forgeMaterials: supplies, forgedGear, forgedWeapon, forgedArmor, nextForgeId, level } = character
-  if (!supplies || Object.entries(supplies).some(([id, count]) =>
-    !forgeMaterialIds.includes(id as ForgeMaterial) || !integerBetween(count, 0, Number.MAX_SAFE_INTEGER))
+function validLegacyEquipment(character: LegacyCharacter) {
+  const { forgedGear, forgedWeapon, forgedArmor, nextForgeId, level } = character
+  if (!weaponIds.includes(character.equipped) || !armorIds.includes(character.armor)
+    || !Array.isArray(character.ownedWeapons) || (!forgedWeapon && !character.ownedWeapons.includes(character.equipped))
+    || new Set(character.ownedWeapons).size !== character.ownedWeapons.length || !character.ownedWeapons.every(id => weaponIds.includes(id))
+    || !Array.isArray(character.ownedArmor) || (!forgedArmor && !character.ownedArmor.includes(character.armor))
+    || new Set(character.ownedArmor).size !== character.ownedArmor.length || !character.ownedArmor.every(id => armorIds.includes(id))
+    || !validSpares(character.spareWeapons, weaponIds, character.ownedWeapons) || !validSpares(character.spareArmor, armorIds, character.ownedArmor)
+    || !weaponIds.filter(id => id !== 'shortSword' && id !== 'buckler').every(id => integerBetween(character.upgrades?.[id], 0, qualities[weapons[id].quality].cap))
+    || !armorIds.every(id => integerBetween(character.armorUpgrades?.[id], 0, qualities[armors[id].quality].cap))
     || !integerBetween(nextForgeId, 1, Number.MAX_SAFE_INTEGER) || !Array.isArray(forgedGear)) return false
   const seen = new Set<string>()
   for (const gear of forgedGear) {
@@ -218,11 +234,11 @@ function openDatabase(): Promise<IDBDatabase> {
   })
 }
 
-export async function readSave(): Promise<SaveRecord | null> {
+export async function readSave(slot: SaveSlot = 1): Promise<SaveRecord | null> {
   const db = await openDatabase()
   try {
     return await new Promise((resolve, reject) => {
-      const request = db.transaction(savesStore, 'readonly').objectStore(savesStore).get(slot)
+      const request = db.transaction(savesStore, 'readonly').objectStore(savesStore).get(saveKeys[slot])
       request.onerror = () => reject(new Error('The save could not be opened. Try again.'))
       request.onsuccess = () => {
         try { resolve(validateSave(request.result)) }
@@ -234,13 +250,31 @@ export async function readSave(): Promise<SaveRecord | null> {
   }
 }
 
-export async function writeSave(character: Character, expectedRevision: number | null): Promise<SaveRecord> {
+export async function readSaveSlots(): Promise<SaveSlotEntry[]> {
+  const db = await openDatabase()
+  try {
+    const store = db.transaction(savesStore, 'readonly').objectStore(savesStore)
+    return await Promise.all(saveSlots.map(slot => new Promise<SaveSlotEntry>((resolve, reject) => {
+      const request = store.get(saveKeys[slot])
+      request.onerror = () => reject(new Error('The character saves could not be opened. Try again.'))
+      request.onsuccess = () => {
+        try { resolve({ slot, record: validateSave(request.result), unavailable: false }) }
+        catch { resolve({ slot, record: null, unavailable: true }) }
+      }
+    })))
+  } finally {
+    db.close()
+  }
+}
+
+export async function writeSave(character: Character, expectedRevision: number | null, slot: SaveSlot = 1): Promise<SaveRecord> {
   const db = await openDatabase()
   try {
     return await new Promise((resolve, reject) => {
       const transaction = db.transaction(savesStore, 'readwrite')
       const store = transaction.objectStore(savesStore)
-      const read = store.get(slot)
+      const key = saveKeys[slot]
+      const read = store.get(key)
       let saved: SaveRecord
       let issue: unknown = new Error('Your progress could not be saved. Try again.')
       read.onsuccess = () => {
@@ -248,7 +282,8 @@ export async function writeSave(character: Character, expectedRevision: number |
           const current = validateSave(read.result)
           if ((current?.revision ?? null) !== expectedRevision) throw new SaveConflict()
           saved = { schemaVersion, revision: (current?.revision ?? 0) + 1, savedAt: new Date().toISOString(), character }
-          store.put(saved, slot)
+          validateSave(saved)
+          store.put(saved, key)
         } catch (error) {
           issue = error
           transaction.abort()

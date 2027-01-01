@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
-import { grain, hero, loadImage, spearBody, swordBody, weaponBody } from './art'
-import { defaultAvatar, hairColors, skinColors, weapons, type Avatar, type Weapon, type WeaponStyle } from './game'
+import { avatarBodies, grain, hero, heroHead, loadImage } from './art'
+import { defaultAvatar, hairColors, skinColors, weapons, type Avatar, type Character, type Weapon, type WeaponStyle } from './game'
+import { equipmentIn, type OwnedEquipment } from './equipment'
 
 const ink = '#432d22'
 const paper = '#f9e1b5'
@@ -102,8 +103,21 @@ function paintedGrip(ctx: CanvasRenderingContext2D, path: string, border: boolea
   line(ctx, path, '#9e6538', 4)
 }
 
-function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: WeaponStyle, border: boolean) {
+type HeldStyle = WeaponStyle | 'shield'
+
+function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: HeldStyle, border: boolean) {
   switch (weapon) {
+    case 'sword':
+      paintedGrip(ctx, 'M193 153 L208 135', border)
+      shape(ctx, 'M207 135 L229 90 L239 80 L238 96 L218 139Z', '#c3c0b2', border)
+      shape(ctx, 'M202 130 L223 142 L220 150 L200 139Z', '#aa7443', border)
+      line(ctx, 'M218 128 L234 92', '#f4e0b8', 2)
+      break
+    case 'shield':
+      shape(ctx, 'M174 102 Q205 91 222 111 L222 142 Q218 159 192 172 Q171 157 168 138Z', '#b3844d', border)
+      shape(ctx, 'M180 109 Q205 102 215 115 L214 140 Q208 157 193 161 Q177 147 176 134Z', '#657548')
+      shape(ctx, 'M188 127 Q194 120 201 128 Q205 136 200 144 Q192 149 187 141Z', '#dab578')
+      break
     case 'club':
       paintedGrip(ctx, 'M174 185 L201 148 M209 133 L218 108', border)
       shape(ctx, 'M199 123 L199 105 L212 75 Q224 65 237 75 L237 94 L221 122 L211 131Z', '#9c5936', border)
@@ -141,16 +155,19 @@ function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: WeaponStyle, border
   }
 }
 
-// The paper matte sits behind the body. The inked head and held item can then overlap the artwork without a second rim.
-function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, style: WeaponStyle, body: HTMLImageElement | null) {
-  const stance = style === 'sword' ? 'sword' : style === 'spear' ? 'spear' : 'held'
+// Keep the head at the same anchor in every stance. The paper matte sits behind
+// the equipment, and the face and hair sit in front of it.
+type ArmorAppearance = keyof typeof avatarBodies
+type Stance = keyof typeof avatarBodies.jerkin
+
+function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, right: HeldStyle | null, left: HeldStyle | null, stance: Stance, body: HTMLImageElement | null, paintedHead?: HTMLImageElement) {
   const bodyRect = stance === 'sword' ? [-10, 43, 267, 185] as const
-    : stance === 'spear' ? [-17, 41, 275, 186] as const : [-12, 43, 258, 186] as const
+    : stance === 'spear' ? [-17, 35, 275, 192] as const : [-12, 43, 258, 186] as const
   const [x, y, width, height] = bodyRect
   const drawBody = () => { if (body) ctx.drawImage(body, x, y, width, height) }
   const drawPortrait = (matte: boolean) => {
     ctx.save()
-    ctx.translate(12, (stance === 'spear' ? 5 : 0) + (avatar.hair === 5 ? 5 : 0))
+    ctx.translate(12, avatar.hair === 5 ? 5 : 0)
     ctx.scale(1.04, .84)
     if (matte) {
       for (const contour of [heads[avatar.face % heads.length], hairShapes[avatar.hair]]) {
@@ -167,46 +184,67 @@ function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, style: Weapon
   }
   const drawItem = (matte: boolean) => {
     if (stance !== 'held' || !body) return
-    ctx.save()
-    ctx.translate(-6, -10)
-    drawHeldItem(ctx, style, matte)
-    ctx.restore()
+    if (left) {
+      ctx.save()
+      ctx.translate(90, 145)
+      ctx.scale(-.84, .84)
+      ctx.translate(-204, -135)
+      drawHeldItem(ctx, left, matte)
+      ctx.restore()
+    }
+    if (right) {
+      ctx.save()
+      ctx.translate(-6, -10)
+      drawHeldItem(ctx, right, matte)
+      ctx.restore()
+    }
   }
 
-  drawPortrait(true)
+  if (!paintedHead) drawPortrait(true)
   drawItem(true)
   drawBody()
-  drawPortrait(false)
   drawItem(false)
-  ctx.save()
-  if (stance === 'sword') {
-    ctx.clip(new Path2D('M170 76 Q181 63 195 67 L240 62 L240 220 L160 220 L160 102 Q163 91 170 76Z'))
-  } else if (stance === 'held') {
+  if (stance === 'held' && body && right && right !== 'shield') {
+    ctx.save()
     ctx.beginPath()
     ctx.ellipse(204, 125, 12, 11, 0, 0, Math.PI * 2)
     ctx.clip()
-  } else {
-    ctx.clip(new Path2D('M139 104 L179 99 L226 64 L240 65 L240 220 L139 220Z'))
+    drawBody()
+    ctx.restore()
   }
-  drawBody()
-  ctx.restore()
+  if (paintedHead) ctx.drawImage(paintedHead, 59, 6, 125, 92)
+  else drawPortrait(false)
 }
 
-function usesReference(avatar: Avatar, weapon: Weapon) {
-  return weapon === 'sword' && (Object.keys(defaultAvatar) as (keyof Avatar)[]).every(key => defaultAvatar[key] === avatar[key])
+export function CharacterArt({ character, className }: { character: Character; className?: string }) {
+  const armor = equipmentIn(character, 'armor')?.appearance ?? 'jerkin'
+  const right = equipmentIn(character, 'right')
+  const left = equipmentIn(character, 'left')
+  const style = (item?: OwnedEquipment) => item?.kind === 'shield' ? 'shield' : item?.weapon ? weapons[item.weapon].style : null
+  return <AvatarArt avatar={character.avatar} hands={{ right: style(right), left: right?.id === left?.id ? null : style(left) }}
+    armor={armor} className={className} />
 }
 
-export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, className }: { avatar: Avatar; weapon?: Weapon; thumbnail?: boolean; className?: string }) {
+export function AvatarArt({ avatar, weapon = 'sword', hands, armor = 'jerkin', thumbnail = false, className }: {
+  avatar: Avatar; weapon?: Weapon; hands?: { right: HeldStyle | null; left: HeldStyle | null }; armor?: ArmorAppearance; thumbnail?: boolean; className?: string
+}) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const useReference = !thumbnail && usesReference(avatar, weapon)
+  const { body, face, hair, skin, hairColor } = avatar
+  const style = weapons[weapon].style
+  const right = hands ? hands.right : style
+  const left = hands ? hands.left : style === 'sword' ? 'shield' : null
+  const stance = right === 'sword' && left === 'shield' ? 'sword' : right === 'spear' && !left ? 'spear' : 'held'
+  const defaultLook = body === defaultAvatar.body && face === defaultAvatar.face && hair === defaultAvatar.hair
+    && skin === defaultAvatar.skin && hairColor === defaultAvatar.hairColor
+  const useReference = !thumbnail && defaultLook && armor === 'jerkin' && stance === 'sword'
   useLayoutEffect(() => {
     const ctx = canvas.current?.getContext('2d')
     if (!ctx) return
     let current = true
-    const style = weapons[weapon].style
-    const bodyImage = style === 'sword' ? swordBody : style === 'spear' ? spearBody : weaponBody
-    const body = thumbnail ? Promise.resolve(null) : loadImage(bodyImage)
-    function draw(bodyArt?: HTMLImageElement | null, texture?: HTMLImageElement) {
+    const appearance: Avatar = { body, face, hair, skin, hairColor }
+    const pose = thumbnail ? Promise.resolve(null) : loadImage(avatarBodies[armor][stance])
+    const portrait = !thumbnail && defaultLook ? loadImage(heroHead).catch(() => undefined) : undefined
+    function draw(bodyArt?: HTMLImageElement | null, texture?: HTMLImageElement, paintedHead?: HTMLImageElement) {
       if (!ctx || !current) return
       ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height)
       if (texture) {
@@ -220,17 +258,19 @@ export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, classNa
       if (thumbnail) {
         ctx.scale(.88, .88)
         ctx.translate(-44, 1)
-        drawHead(ctx, avatar, true)
+        drawHead(ctx, appearance, true)
       } else {
         ctx.scale(2, 2)
-        drawAvatar(ctx, avatar, style, bodyArt ?? null)
+        drawAvatar(ctx, appearance, right, left, stance, bodyArt ?? null, paintedHead)
       }
       ctx.restore()
     }
     if (thumbnail) draw()
-    Promise.all([body, loadImage(grain).catch(() => undefined)]).then(([bodyArt, texture]) => draw(bodyArt, texture)).catch(() => draw())
+    Promise.all([pose, loadImage(grain).catch(() => undefined), portrait])
+      .then(([bodyArt, texture, paintedHead]) => draw(bodyArt, texture, paintedHead))
+      .catch(() => draw())
     return () => { current = false }
-  }, [avatar, thumbnail, useReference, weapon])
+  }, [body, face, hair, skin, hairColor, thumbnail, useReference, defaultLook, right, left, stance, armor])
 
   if (useReference) return <img src={hero} width={1312} height={1199} className={className} alt="" />
   return <canvas ref={canvas} width={thumbnail ? 106 : 480} height={thumbnail ? 113 : 440} className={className} aria-hidden="true" />

@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import forgeInterior from '../assets/forge-interior.webp'
-import { blacksmithBreakage, blacksmiths, fitsMold, forgeMaterialIds, forgeMaterialLimits, forgeMaterials, forgeOdds, forgePatternIds, materialRarities, moldFor, validForgeQuantities, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
-import { canForge } from './forge'
+import { blacksmithBreakage, blacksmiths, craftableMolds, fitsMold, forgeMaterialIds, forgeMaterialLimits, forgeMaterials, forgeOdds, materialRarities, moldFor, validForgeQuantities, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
+import { canForge, canRestore } from './forge'
+import { expeditionRoutes, relicForms, restorationCost, restorationForms, restoredRelic } from './expeditions'
+import type { RelicTrait } from './equipment'
 import { qualities, type Character, type Stats } from './game'
-import { maps, type TownId } from './world-data'
+import { maps, type DungeonId, type TownId } from './world-data'
+import { Icon } from './ui'
 
 interface Props {
   town: TownId
@@ -13,6 +16,7 @@ interface Props {
   error: string
   conflict: boolean
   onForge: (mold: ForgePatternId, mix: ForgeMix, quantities: ForgeQuantities, special: ForgeMaterial | null) => void
+  onRestore: (relic: DungeonId, trait: RelicTrait) => void
   onBack: () => void
   onInventory: () => void
   onReload: () => void
@@ -23,21 +27,31 @@ const statLabels: Record<keyof Stats, string> = {
 }
 
 function bonuses(stats: Partial<Stats>) {
-  return (Object.keys(stats) as (keyof Stats)[]).map(stat => {
+  return (Object.keys(stats) as (keyof Stats)[]).filter(stat => stats[stat]).map(stat => {
     const label = statLabels[stat]
     return `+${stats[stat]}${label.startsWith('%') ? '' : ' '}${label}`
   }).join(' · ')
 }
 
 type ForgeSlot = 0 | 1 | 2
-type ForgeIcon = ForgePatternId | 'metal' | 'wood' | 'fiber' | 'special'
+type ForgeIcon = ForgePatternId | 'metal' | 'wood' | 'fiber' | 'special' | 'gem'
 
 function ItemArt({ icon }: { icon: ForgeIcon }) {
+  if (icon === 'shield' || icon === 'ring' || icon === 'necklace' || icon === 'earring') return <span className="forge-icon forge-equipment-icon"><Icon kind={icon} /></span>
+  if (icon === 'gem') return <span className="forge-icon forge-equipment-icon"><Icon kind="scrap" /></span>
+  if (icon === 'singleSword') return <span className="forge-icon forge-equipment-icon"><Icon kind="sword" /></span>
   return <span className={`forge-icon forge-icon-${icon}`} aria-hidden="true" />
 }
 
-export function Blacksmith({ town, character, busy, notice, error, conflict, onForge, onBack, onInventory, onReload }: Props) {
-  const [mold, setMold] = useState<ForgePatternId>('swordShield')
+export function Blacksmith({ town, character, busy, notice, error, conflict, onForge, onRestore, onBack, onInventory, onReload }: Props) {
+  const [bench, setBench] = useState<'forge' | 'relics'>('forge')
+  const damaged = (Object.keys(expeditionRoutes) as DungeonId[]).filter(id => character.relics[id] === 'damaged')
+  const [selectedRelic, selectRelic] = useState<DungeonId>()
+  const [selectedForm, setForm] = useState<RelicTrait>('warden')
+  const relic = damaged.find(id => id === selectedRelic) ?? damaged[0]
+  const forms = relic ? relicForms(relic) : []
+  const form = forms.includes(selectedForm) ? selectedForm : forms[0]
+  const [mold, setMold] = useState<ForgePatternId>('singleSword')
   const [primary, setPrimary] = useState<ForgeMaterial | null>(null)
   const [secondary, setSecondary] = useState<ForgeMaterial | null>(null)
   const [special, setSpecial] = useState<ForgeMaterial | null>(null)
@@ -98,11 +112,40 @@ export function Blacksmith({ town, character, busy, notice, error, conflict, onF
         </div>
         <button className="button quiet" onClick={onInventory} disabled={locked}>Inventory</button>
       </header>
-      <div className="forge-workbench">
+      <nav className="forge-modes" aria-label="Blacksmith workbench">
+        <button type="button" className="button quiet" aria-pressed={bench === 'forge'} onClick={() => setBench('forge')}>Forge Gear</button>
+        <button type="button" className="button quiet" aria-pressed={bench === 'relics'} onClick={() => setBench('relics')}>Restore Relics{damaged.length ? ` · ${damaged.length}` : ''}</button>
+      </nav>
+      {bench === 'relics' ? <section className="forge-tray relic-bench" aria-label="Relic restoration">
+        <h2>Relic Restoration</h2>
+        {!relic ? <p>Explore a side passage in a dungeon to recover a damaged relic.</p> : <>
+          <div className="relic-list" aria-label="Damaged relics">
+            {damaged.map(id => <button key={id} type="button" className="forge-piece" aria-pressed={id === relic} onClick={() => selectRelic(id)}>
+              <ItemArt icon={expeditionRoutes[id].relicKind === 'tome' ? 'spellTome' : expeditionRoutes[id].relicKind} /><strong>{expeditionRoutes[id].relic}</strong><small>{maps[id].name}</small>
+            </button>)}
+          </div>
+          <div className="relic-forms" role="group" aria-label="Restoration forms">
+            {forms.map(trait => {
+              const piece = restoredRelic(relic, trait)
+              return <button key={trait} type="button" className="forge-piece" aria-pressed={trait === form} onClick={() => setForm(trait)}>
+                <strong>{restorationForms[trait].name} · Lv. {piece.level}</strong><p>{piece.description}</p><small>{bonuses(piece.stats)}</small>
+                <small>{restorationCost(relic, trait).map(([id, count]) => `${forgeMaterials[id].name} ${held(id)}/${count}`).join(' · ')}</small>
+              </button>
+            })}
+          </div>
+          <p>Restoration succeeds when the materials are available. Choose one permanent form.</p>
+          <button type="button" className="button primary" disabled={locked || !canRestore(character, relic, form)} onClick={() => onRestore(relic, form)}>
+            Restore · {restorationForms[form].name}
+          </button>
+        </>}
+        <div className="forge-status" role={error ? 'alert' : 'status'}>{error || (busy ? 'Saving restoration…' : notice)}
+          {conflict && <button className="button quiet" onClick={onReload}>Return to Menu</button>}
+        </div>
+      </section> : <div className="forge-workbench">
         <section className="forge-tray" aria-label="Equipment molds">
           <h2>Molds</h2>
           <div className="forge-molds">
-            {forgePatternIds.map(id => <button key={id} type="button" className="forge-piece" aria-pressed={mold === id}
+            {craftableMolds.map(id => <button key={id} type="button" className="forge-piece" aria-pressed={mold === id}
               onClick={() => selectMold(id)} disabled={locked}>
               <ItemArt icon={id} /><strong>{id === 'spellTome' ? 'Tome' : moldFor(id).name}</strong>
             </button>)}
@@ -153,6 +196,7 @@ export function Blacksmith({ town, character, busy, notice, error, conflict, onF
           {odds ? <dl>{odds.filter(entry => entry.outcome !== 'breakage').map(({ outcome, percent }) =>
             <div key={outcome}><dt>{qualities[outcome as keyof typeof qualities].name}</dt><dd>{Number(percent.toFixed(2))}%</dd></div>)}</dl>
             : <p>Load both materials and reach the required quantity to see the quality odds.</p>}
+          {odds && !ready && <p className="forge-breakage">You need more of the selected material.</p>}
           <button className="button primary forge-strike" type="button" disabled={locked || !ready}
             onClick={() => { if (mix && ready) onForge(mold, mix, quantities, special) }}>Forge Item</button>
           <div className="forge-status" role={error ? 'alert' : 'status'}>
@@ -160,7 +204,7 @@ export function Blacksmith({ town, character, busy, notice, error, conflict, onF
             {conflict && <button className="button quiet" onClick={onReload}>Return to Menu</button>}
           </div>
         </aside>
-      </div>
+      </div>}
     </div>
   </main>
 }

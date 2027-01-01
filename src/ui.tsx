@@ -1,8 +1,9 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { recoverVitals, recoveryRate, stats, type Character, type Vitals } from './game'
 
-const glyphs = { sword: '⚔', shield: '⛨', spear: '↟', axe: '⚒', bow: '➶', staff: '⚚', tome: '▤', club: '♣', bash: '✷', spell: '✦', scrap: '◆', hunt: '✧', mend: '+', trip: '↪' }
+const glyphs = { sword: '⚔', shield: '⛨', spear: '↟', axe: '⚒', bow: '➶', staff: '⚚', tome: '▤', club: '♣', bash: '✷', spell: '✦', scrap: '◆', hunt: '✧', mend: '+', trip: '↪', weapon: '⚔', armor: '♜', ring: '◈', necklace: '♢', earring: '❦' }
 const paintedIcons = { sword: '0%', shield: '50%', bash: '100%' } as const
+const equipmentIcons = ['ring', 'necklace', 'earring', 'armor'] as const
 const bottleColors = { healthPotion: '#ad4b3e', manaPotion: '#487499', armorPotion: '#718542', powerPotion: '#b87536' } as const
 type Bottle = keyof typeof bottleColors
 
@@ -12,6 +13,7 @@ export function Icon({ kind }: { kind: keyof typeof glyphs | Bottle | 'coin' }) 
     return <span className="icon icon-bottle" style={{ '--bottle-color': bottleColors[kind] } as CSSProperties} aria-hidden="true" />
   }
   if (kind === 'club') return <span className="icon icon-club" aria-hidden="true" />
+  if (equipmentIcons.some(icon => icon === kind)) return <span className={`icon icon-item-art icon-${kind}`} aria-hidden="true" />
   if (kind === 'sword' || kind === 'shield' || kind === 'bash') {
     return <span className={`icon icon-painted icon-${kind}`} style={{ '--icon-offset': paintedIcons[kind] } as CSSProperties} aria-hidden="true" />
   }

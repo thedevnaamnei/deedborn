@@ -1,6 +1,8 @@
 import type { Character } from './game'
-import { blacksmiths, fitsMold, forgeMaterials, forgeOdds, forgePatternIds, validForgeQuantities, type ForgedGear, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
-import { isTown } from './world-data'
+import { blacksmiths, craftableMolds, fitsMold, forgeMaterials, forgeOdds, validForgeQuantities, type ForgedGear, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
+import { addEquipment, forgedProfiles, type RelicTrait } from './equipment'
+import { expeditionRoutes, relicForms, restorationCost, restoredRelic } from './expeditions'
+import { isTown, type DungeonId } from './world-data'
 
 function forgeRequirements(mix: ForgeMix, quantities: ForgeQuantities, special: ForgeMaterial | null) {
   const requirements = new Map<ForgeMaterial, number>()
@@ -10,7 +12,7 @@ function forgeRequirements(mix: ForgeMix, quantities: ForgeQuantities, special: 
 }
 
 export function canForge(character: Character, mold: ForgePatternId, mix: ForgeMix, quantities: ForgeQuantities, special: ForgeMaterial | null) {
-  return character.checkpoint === 'town' && isTown(character.mapId) && forgePatternIds.includes(mold)
+  return character.checkpoint === 'town' && isTown(character.mapId) && craftableMolds.some(id => id === mold)
     && validForgeQuantities(character.mapId, quantities)
     && fitsMold(mold, 0, mix[0]) && fitsMold(mold, 1, mix[1])
     && (!special || forgeMaterials[special].family === 'special')
@@ -33,6 +35,20 @@ export function attemptForge(character: Character, mold: ForgePatternId, mix: Fo
   if (chance.outcome === 'breakage') return { character: result, gear: null }
   const [low, high] = blacksmiths[town].levels
   const level = low + Math.floor(random() * (high - low + 1))
-  const gear: ForgedGear = { id: `f-${character.nextForgeId}`, mold, level, town, mix, quantities, special, quality: chance.outcome, rank: 0 }
-  return { character: { ...result, forgedGear: [...result.forgedGear, gear], nextForgeId: result.nextForgeId + 1 }, gear }
+  const recipe: ForgedGear = { id: '', mold, level, town, mix, quantities, special, quality: chance.outcome, rank: 0 }
+  const grant = addEquipment(result, forgedProfiles(recipe))
+  return { character: grant.character, gear: grant.received[0] }
+}
+
+export function canRestore(character: Character, relic: DungeonId, trait: RelicTrait) {
+  return character.checkpoint === 'town' && isTown(character.mapId) && Object.hasOwn(expeditionRoutes, relic)
+    && character.relics[relic] === 'damaged' && relicForms(relic).includes(trait)
+    && restorationCost(relic, trait).every(([material, count]) => (character.forgeMaterials[material] ?? 0) >= count)
+}
+
+export function restoreRelic(character: Character, relic: DungeonId, trait: RelicTrait) {
+  if (!canRestore(character, relic, trait)) return null
+  const supplies = { ...character.forgeMaterials }
+  for (const [material, count] of restorationCost(relic, trait)) supplies[material] = (supplies[material] ?? 0) - count
+  return addEquipment({ ...character, forgeMaterials: supplies, relics: { ...character.relics, [relic]: 'restored' as const } }, [restoredRelic(relic, trait)])
 }

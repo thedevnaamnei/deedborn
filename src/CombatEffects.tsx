@@ -7,9 +7,9 @@ export function combatCue(action: Action, weapon: WeaponStyle): CombatCue {
     const kind = potions[action].effect.kind
     return kind === 'health' || kind === 'mana' ? kind : 'tonic'
   }
-  if (action === 'cast') return 'arcane'
+  if (action === 'cast' || action === 'offhandCast') return 'arcane'
   if (action === 'kindle') return 'ember'
-  if (action !== 'strike') return action
+  if (action !== 'strike' && action !== 'offhandStrike') return action
   switch (weapon) {
     case 'spear': return 'thrust'
     case 'bow': return 'arrow'

@@ -1,7 +1,7 @@
 import type { Quality, Stats, Weapon } from './game'
 import type { DungeonId, TownId } from './world-data'
 
-type Family = 'metal' | 'wood' | 'fiber'
+type Family = 'metal' | 'wood' | 'fiber' | 'gem'
 interface MaterialDefinition {
   name: string
   family: Family | 'special'
@@ -28,6 +28,12 @@ export const forgeMaterials = {
   lockOak: { name: 'Lock Oak', family: 'wood', rarity: 2, stats: { armor: 2, health: 3 } },
   graveYew: { name: 'Grave Yew', family: 'wood', rarity: 3, stats: { power: 3, critDamage: 6 } },
   lampsteel: { name: 'Lampsteel', family: 'metal', rarity: 3, stats: { power: 4, armor: 3 } },
+  silverWire: { name: 'Silver Wire', family: 'metal', rarity: 1, stats: { mana: 2 } },
+  riverQuartz: { name: 'River Quartz', family: 'gem', rarity: 1, stats: { health: 4 } },
+  garnet: { name: 'Garnet', family: 'gem', rarity: 2, stats: { critDamage: 6 } },
+  moonstone: { name: 'Moonstone', family: 'gem', rarity: 2, stats: { mana: 4 } },
+  frostOpal: { name: 'Frost Opal', family: 'gem', rarity: 3, stats: { armor: 3, health: 4 } },
+  lanternAmber: { name: 'Lantern Amber', family: 'gem', rarity: 3, stats: { critChance: 3, mana: 3 } },
   mossHeart: { name: 'Moss Heart', family: 'special', rarity: 0, stats: { power: 3 } },
   wardstone: { name: 'Wardstone', family: 'special', rarity: 0, stats: { armor: 3 } },
   spiritThread: { name: 'Spirit Thread', family: 'special', rarity: 0, stats: { mana: 5 } },
@@ -66,7 +72,7 @@ interface MoldPattern {
   families: readonly [readonly Family[], readonly Family[]]
   stats: Partial<Stats>
 }
-type Mold = MoldPattern & ({ kind: 'weapon'; weapon: Weapon } | { kind: 'armor' })
+type Mold = MoldPattern & ({ kind: 'weapon'; weapon: Weapon } | { kind: 'armor' | 'shield' | 'ring' | 'necklace' | 'earring' })
 
 const legacyMolds = {
   roadSword: { town: 'ashford', level: 1, name: 'Roadward Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 5, armor: 1 } },
@@ -112,6 +118,8 @@ const legacyMolds = {
 
 export const forgePatterns = {
   swordShield: { name: 'Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 5, armor: 2 } },
+  singleSword: { name: 'Sword', kind: 'weapon', weapon: 'shortSword', families: [['metal'], ['wood', 'fiber']], stats: { power: 5 } },
+  shield: { name: 'Shield', kind: 'shield', families: [['metal', 'wood'], ['wood', 'fiber', 'metal']], stats: { armor: 2, health: 2 } },
   battleAxe: { name: 'Battle Axe', kind: 'weapon', weapon: 'axe', families: [['metal'], ['wood', 'fiber']], stats: { power: 7, critDamage: 15 } },
   longSpear: { name: 'Spear', kind: 'weapon', weapon: 'spear', families: [['metal'], ['wood', 'fiber']], stats: { power: 8 } },
   longbow: { name: 'Bow', kind: 'weapon', weapon: 'bow', families: [['wood'], ['fiber', 'metal']], stats: { power: 5, critChance: 6 } },
@@ -119,12 +127,16 @@ export const forgePatterns = {
   spellTome: { name: 'Sorcerer’s Tome', kind: 'weapon', weapon: 'tome', families: [['fiber'], ['metal', 'wood']], stats: { power: 3, mana: 6 } },
   quiltedArmor: { name: 'Quilted Coat', kind: 'armor', families: [['fiber'], ['wood', 'metal']], stats: { health: 6, armor: 1 } },
   plateArmor: { name: 'Plate Armor', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 4, armor: 3 } },
+  ring: { name: 'Ring', kind: 'ring', families: [['metal'], ['gem']], stats: { critChance: 1 } },
+  necklace: { name: 'Necklace', kind: 'necklace', families: [['metal', 'fiber'], ['gem']], stats: { health: 3, armor: 1 } },
+  earring: { name: 'Earring', kind: 'earring', families: [['metal'], ['gem']], stats: { mana: 2, critDamage: 3 } },
 } as const satisfies Record<string, Mold>
 
 const molds = { ...legacyMolds, ...forgePatterns }
 export type ForgePatternId = keyof typeof forgePatterns
 export type MoldId = keyof typeof molds
 export const forgePatternIds = Object.keys(forgePatterns) as ForgePatternId[]
+export const craftableMolds = forgePatternIds.filter(id => id !== 'swordShield')
 export const moldIds = Object.keys(molds) as MoldId[]
 export type ForgeMix = readonly [ForgeMaterial, ForgeMaterial]
 export type ForgeQuantities = readonly [number, number]
@@ -195,9 +207,18 @@ export function forgedModifiers(gear: ForgedGear): Partial<Stats> {
     result.power = (result.power ?? 0) + Math.round(levels * 1.65)
     if (result.armor) result.armor += Math.round(levels * .2)
     if (result.mana) result.mana += Math.round(levels * .23)
-  } else {
+  } else if (mold.kind === 'armor') {
     result.armor = (result.armor ?? 0) + Math.round(levels * (gear.mold === 'plateArmor' ? .68 : .43))
     result.health = (result.health ?? 0) + Math.round(levels * (gear.mold === 'plateArmor' ? 1.05 : 1.22))
+  } else if (mold.kind === 'shield') {
+    result.armor = (result.armor ?? 0) + Math.round(levels * .23)
+    result.health = (result.health ?? 0) + Math.round(levels * .25)
+  } else if (mold.kind === 'necklace') {
+    result.health = (result.health ?? 0) + Math.round(levels * .35)
+  } else if (mold.kind === 'earring') {
+    result.mana = (result.mana ?? 0) + Math.round(levels * .13)
+  } else {
+    result.critChance = (result.critChance ?? 0) + Math.floor(levels / 22)
   }
   const grade: Partial<Stats> = mold.kind === 'weapon'
     ? { power: 2 * quality + Math.round((result.power ?? 0) * weaponMastery[gear.quality] * (.25 + .75 * gear.level / 99)) }

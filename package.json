@@ -1,6 +1,6 @@
 {
   "name": "deedborn",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "A classless, turn-based fantasy RPG in a world of hand-cut paper.",
   "author": "Sayantan Bakshi <thedevnaamnei@users.noreply.github.com>",
@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:native": "tsc --noEmit && vite build --base / --outDir dist-native",
+    "build:native": "tsc --noEmit && vite build --mode native",
     "preview": "vite preview"
   },
   "devDependencies": {
