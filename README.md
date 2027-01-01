@@ -1,7 +1,7 @@
 <h1 align="center"><img src="assets/deedborn-logo.webp" alt="Deedborn" width="560"></h1>
 
 <p align="center"><strong>A classless, turn-based fantasy RPG in a world of hand-cut paper.</strong></p>
-<p align="center"><a href="https://thedevnaamnei.github.io/deedborn/"><strong>Play Deedborn</strong></a></p>
+<p align="center"><a href="https://thedevnaamnei.github.io/deedborn/"><strong>Play Deedborn</strong></a> · <a href="https://thedevnaamnei.github.io/deedborn/install/"><strong>Download for Windows, Linux, or Android</strong></a></p>
 
 ![Brace is highlighted with its description as a Moss Troll winds up at the Ruined Arch.](docs/screenshots/ruined-arch.jpg)
 
@@ -27,7 +27,7 @@ Pick up jobs from the guildmaster and local mayors as you level. Hunt specific c
 
 ### Forge, upgrade, and trade gear
 
-Gather Forging Materials in dungeons and experiment with weapon and armor molds at local blacksmiths. Rarer materials improve the odds of a higher-quality item, and a Special Forging Material can guarantee a stat. Upgrade the gear you keep, sell spare drops, and check each town’s general store for a fresh selection.
+Gather Forging Materials in dungeons and choose illustrated weapon and armor molds at local blacksmiths. Choose how much of each material to use and see the quality odds change before you forge. Each blacksmith rolls the finished item's required level within that town's range. A Special Forging Material guarantees its listed bonus when the forge succeeds. Dungeons offer tougher fights and better loot at the same XP per enemy level as fields.
 
 ## The level-99 campaign
 

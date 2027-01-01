@@ -950,19 +950,149 @@ img { height: auto; }
 .quality-legendary { color: #8a4b18; }
 .quality-unique { color: #872e39; }
 .quality-label { font-weight: bold; }
-.forge-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1.7rem; padding-block: 1rem; }
-.forge-layout form { display: grid; justify-items: start; gap: .85rem; }
-.forge-layout label { display: grid; gap: .25rem; width: 100%; font-weight: bold; }
-.forge-layout select { width: 100%; min-width: 0; }
-.forge-preview { align-self: start; padding: .9rem 1rem; border-left: 1px solid #a97b55; }
-.forge-preview p { margin-top: .45rem; }
-.forge-preview dl { margin: .75rem 0 0; }
-.forge-preview dl > div { display: flex; justify-content: space-between; gap: 1rem; padding: .23rem 0; }
-.forge-preview dd { margin: 0; font-variant-numeric: tabular-nums; }
+.forge-room {
+  min-height: 100svh;
+  background-color: #3a291f;
+  background-position: center;
+  background-size: cover;
+}
+.forge-shell {
+  max-width: 96rem;
+  min-height: 100svh;
+  margin-inline: auto;
+  padding: clamp(.75rem, 2.5vw, 2.2rem);
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: clamp(1.2rem, 5vh, 3.6rem);
+}
+.forge-heading {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
+  align-items: start;
+  gap: .55rem;
+}
+.forge-heading .button:first-child { justify-self: start; }
+.forge-heading .button:last-child { justify-self: end; }
+.forge-sign {
+  padding: .7rem clamp(1rem, 4vw, 2.8rem) .85rem;
+  text-align: center;
+  background: var(--grain), #f5d398;
+  background-blend-mode: multiply;
+  clip-path: var(--cut-paper);
+}
+.forge-sign h1 { font-size: clamp(1.8rem, 4.7vw, 3.4rem); }
+.forge-sign p { margin-top: .22rem; color: #65472d; font-weight: bold; }
+.forge-workbench {
+  display: grid;
+  align-self: end;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, .73fr);
+  gap: clamp(.7rem, 1.5vw, 1.35rem);
+}
+.forge-tray {
+  min-width: 0;
+  padding: clamp(.76rem, 1.6vw, 1.35rem);
+  border: 3px solid #8f5e3a;
+  border-radius: .7rem .35rem .64rem .45rem;
+  background: var(--grain), #ecd0a4;
+  background-blend-mode: multiply;
+  box-shadow: inset 0 0 0 2px #ffdfac, 0 .4rem .9rem #1e120c93;
+}
+.forge-tray h2 { font-size: clamp(1.35rem, 2.1vw, 1.9rem); }
+.forge-tray h3 { font-size: 1rem; }
+.forge-tray-heading, .forge-choice-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+  flex-wrap: wrap;
+}
+.forge-tray-heading p, .forge-piece small, .forge-count { color: #694b33; font: 650 .73rem/1.3 var(--ui); }
+.forge-molds, .forge-slots, .forge-materials {
+  display: grid;
+  gap: .45rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: .65rem;
+}
+.forge-molds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.forge-piece {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: .2rem;
+  min-width: 0;
+  min-height: 4.8rem;
+  padding: .34rem .24rem;
+  color: var(--ink);
+  background: var(--grain), #efd6a9;
+  background-blend-mode: multiply;
+  border: 1px solid #a57b52;
+  border-radius: .58rem .29rem .5rem .36rem;
+  box-shadow: 0 .14rem #986d45;
+  text-align: center;
+  line-height: 1.12;
+}
+.forge-piece strong { font-size: clamp(.73rem, 1.18vw, .93rem); overflow-wrap: anywhere; }
+.forge-piece:hover, .forge-piece[aria-pressed="true"] { background-color: #d9dfa4; border-color: #6e7743; }
+.forge-piece[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #a0a768, 0 .16rem #695a36; }
+.forge-slot { min-height: 6.15rem; }
+.forge-slot:has(.forge-count) { padding-bottom: .55rem; }
+.forge-count {
+  position: absolute;
+  right: .28rem;
+  bottom: .3rem;
+  padding: .1rem .3rem;
+  background: #fff0c9;
+  border-radius: .3rem;
+}
+.forge-choice-heading { margin-top: 1rem; }
+.forge-stepper { display: flex; align-items: center; gap: .35rem; }
+.forge-stepper button { min-width: 2.25rem; }
+.forge-stepper output { min-width: 1.35rem; text-align: center; font-weight: bold; }
+.forge-materials { max-height: 15rem; overflow: auto; padding: .15rem .2rem .35rem; }
+.forge-material { min-height: 5.25rem; }
+.forge-bonus, .forge-empty { margin-top: .62rem; color: #60442f; font-size: .9rem; }
+.forge-result { text-align: center; }
+.forge-result > .forge-icon { width: clamp(3.4rem, 6vw, 6rem); margin: 0 auto .26rem; }
+.forge-result p { margin-top: .45rem; }
+.forge-breakage { color: #70301f; font-weight: bold; font-size: .88rem; }
+.forge-result dl { margin: .65rem 0 0; text-align: left; }
+.forge-result dl > div { display: flex; justify-content: space-between; gap: .65rem; padding: .16rem .35rem; }
+.forge-result dl > div:nth-child(odd) { background: #fff2cc63; border-radius: .2rem; }
+.forge-result dd { margin: 0; font-variant-numeric: tabular-nums; }
+.forge-strike { width: 100%; margin-top: .8rem; }
+.forge-status:not(:empty) { margin-top: .6rem; color: #59402c; font-size: .88rem; }
+.forge-icon {
+  display: block;
+  width: clamp(2rem, 4.4vw, 4.35rem);
+  max-width: 100%;
+  aspect-ratio: 1;
+  background: url('./assets/forge-icons.webp') 0% 0% / 400% 300% no-repeat;
+  filter: drop-shadow(0 .14rem .12rem #52341d67);
+}
+.forge-icon-battleAxe { background-position: 33.333% 0%; }
+.forge-icon-longSpear { background-position: 66.667% 0%; }
+.forge-icon-longbow { background-position: 100% 0%; }
+.forge-icon-castStaff { background-position: 0% 50%; }
+.forge-icon-spellTome { background-position: 33.333% 50%; }
+.forge-icon-quiltedArmor { background-position: 66.667% 50%; }
+.forge-icon-plateArmor { background-position: 100% 50%; }
+.forge-icon-metal { background-position: 0% 100%; }
+.forge-icon-wood { background-position: 33.333% 100%; }
+.forge-icon-fiber { background-position: 66.667% 100%; }
+.forge-icon-special { background-position: 100% 100%; }
+@media (max-width: 63rem) {
+  .forge-workbench { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
+  .forge-result { grid-column: 1 / -1; }
+  .forge-result dl { max-width: 26rem; margin-inline: auto; }
+  .forge-strike { max-width: 18rem; }
+}
 @media (max-width: 43rem) {
   .map-routes { position: relative; inset: auto; padding: .85rem .9rem; background: var(--grain), #594734; }
-  .forge-layout { grid-template-columns: 1fr; gap: .75rem; }
-  .forge-preview { border-left: 0; border-top: 1px solid #a97b55; padding-inline: 0; }
+  .forge-workbench { grid-template-columns: minmax(0, 1fr); }
+  .forge-heading .button { min-height: 2.5rem; padding: .38rem .5rem; font-size: .8rem; }
+  .forge-sign { padding-inline: .7rem; }
 }
 @media (min-width: 43.01rem) {
   .town-greyhaven .marker-outfitter { left: 16%; bottom: 33%; }

@@ -1,5 +1,5 @@
 import type { Quality, Stats, Weapon } from './game'
-import type { TownId } from './world-data'
+import type { DungeonId, TownId } from './world-data'
 
 type Family = 'metal' | 'wood' | 'fiber'
 interface MaterialDefinition {
@@ -19,6 +19,15 @@ export const forgeMaterials = {
   rimeSteel: { name: 'Rime Steel', family: 'metal', rarity: 3, stats: { power: 3, armor: 2 } },
   whitepineBurl: { name: 'Whitepine Burl', family: 'wood', rarity: 3, stats: { critChance: 6 } },
   frostWeave: { name: 'Frostweave Fiber', family: 'fiber', rarity: 3, stats: { health: 6, mana: 2 } },
+  quarryIron: { name: 'Quarry Iron', family: 'metal', rarity: 1, stats: { armor: 1 } },
+  cryptLinen: { name: 'Crypt Linen', family: 'fiber', rarity: 2, stats: { mana: 3 } },
+  emberwood: { name: 'Emberwood', family: 'wood', rarity: 2, stats: { power: 2 } },
+  spireAlloy: { name: 'Spire Alloy', family: 'metal', rarity: 3, stats: { armor: 4 } },
+  foundryBrass: { name: 'Foundry Brass', family: 'metal', rarity: 2, stats: { power: 2, critDamage: 5 } },
+  archiveSilk: { name: 'Archive Silk', family: 'fiber', rarity: 3, stats: { mana: 4, critChance: 2 } },
+  lockOak: { name: 'Lock Oak', family: 'wood', rarity: 2, stats: { armor: 2, health: 3 } },
+  graveYew: { name: 'Grave Yew', family: 'wood', rarity: 3, stats: { power: 3, critDamage: 6 } },
+  lampsteel: { name: 'Lampsteel', family: 'metal', rarity: 3, stats: { power: 4, armor: 3 } },
   mossHeart: { name: 'Moss Heart', family: 'special', rarity: 0, stats: { power: 3 } },
   wardstone: { name: 'Wardstone', family: 'special', rarity: 0, stats: { armor: 3 } },
   spiritThread: { name: 'Spirit Thread', family: 'special', rarity: 0, stats: { mana: 5 } },
@@ -39,16 +48,27 @@ export const ordinaryMaterials: Record<ForgeTier, readonly ForgeMaterial[]> = {
   3: ['rimeSteel', 'whitepineBurl', 'frostWeave'],
 }
 
+export const dungeonMaterials: Record<DungeonId, readonly [ForgeMaterial, ForgeMaterial, ForgeMaterial]> = {
+  rootcellar: ['bogIron', 'ashTimber', 'flaxTwine'],
+  quarry: ['quarryIron', 'ashTimber', 'flaxTwine'],
+  crypt: ['temperedSteel', 'fenYew', 'cryptLinen'],
+  vault: ['temperedSteel', 'emberwood', 'silverSilk'],
+  spire: ['spireAlloy', 'whitepineBurl', 'frostWeave'],
+  brassworks: ['foundryBrass', 'emberwood', 'silverSilk'],
+  archive: ['rimeSteel', 'fenYew', 'archiveSilk'],
+  lockVault: ['temperedSteel', 'lockOak', 'archiveSilk'],
+  relayVault: ['spireAlloy', 'graveYew', 'frostWeave'],
+  lampworks: ['lampsteel', 'graveYew', 'archiveSilk'],
+}
+
 interface MoldPattern {
-  town: TownId
-  level: number
   name: string
   families: readonly [readonly Family[], readonly Family[]]
   stats: Partial<Stats>
 }
 type Mold = MoldPattern & ({ kind: 'weapon'; weapon: Weapon } | { kind: 'armor' })
 
-export const molds = {
+const legacyMolds = {
   roadSword: { town: 'ashford', level: 1, name: 'Roadward Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 5, armor: 1 } },
   trailCoat: { town: 'ashford', level: 2, name: 'Road Quilted Coat', kind: 'armor', families: [['fiber'], ['wood', 'metal']], stats: { health: 4, armor: 1 } },
   ashBow: { town: 'ashford', level: 3, name: 'Ashwood Longbow', kind: 'weapon', weapon: 'bow', families: [['wood'], ['fiber', 'metal']], stats: { power: 7, critChance: 7 } },
@@ -88,39 +108,74 @@ export const molds = {
   causewayShield: { town: 'lanternhold', level: 97, name: 'Causeway Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 170, armor: 24 } },
   furnaceStaff: { town: 'lanternhold', level: 98, name: 'Lens Furnace Staff', kind: 'weapon', weapon: 'ridgeStaff', families: [['wood'], ['metal', 'fiber']], stats: { power: 170, mana: 30 } },
   crossingPlate: { town: 'lanternhold', level: 99, name: 'Crossing Plate', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 125, armor: 71 } },
+} as const satisfies Record<string, Mold & { town: TownId; level: number }>
+
+export const forgePatterns = {
+  swordShield: { name: 'Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 5, armor: 2 } },
+  battleAxe: { name: 'Battle Axe', kind: 'weapon', weapon: 'axe', families: [['metal'], ['wood', 'fiber']], stats: { power: 7, critDamage: 15 } },
+  longSpear: { name: 'Spear', kind: 'weapon', weapon: 'spear', families: [['metal'], ['wood', 'fiber']], stats: { power: 8 } },
+  longbow: { name: 'Bow', kind: 'weapon', weapon: 'bow', families: [['wood'], ['fiber', 'metal']], stats: { power: 5, critChance: 6 } },
+  castStaff: { name: 'Staff', kind: 'weapon', weapon: 'staff', families: [['wood'], ['metal', 'fiber']], stats: { power: 4, mana: 4 } },
+  spellTome: { name: 'Sorcerer’s Tome', kind: 'weapon', weapon: 'tome', families: [['fiber'], ['metal', 'wood']], stats: { power: 3, mana: 6 } },
+  quiltedArmor: { name: 'Quilted Coat', kind: 'armor', families: [['fiber'], ['wood', 'metal']], stats: { health: 6, armor: 1 } },
+  plateArmor: { name: 'Plate Armor', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 4, armor: 3 } },
 } as const satisfies Record<string, Mold>
 
+const molds = { ...legacyMolds, ...forgePatterns }
+export type ForgePatternId = keyof typeof forgePatterns
 export type MoldId = keyof typeof molds
+export const forgePatternIds = Object.keys(forgePatterns) as ForgePatternId[]
 export const moldIds = Object.keys(molds) as MoldId[]
 export type ForgeMix = readonly [ForgeMaterial, ForgeMaterial]
+export type ForgeQuantities = readonly [number, number]
 
 export const MAX_BREAKAGE = 30
-export const blacksmiths: Record<TownId, { name: string; step: number }> = {
-  ashford: { name: 'Brenn', step: 0 },
-  greyhaven: { name: 'Orla', step: 1 },
-  rimegate: { name: 'Hollis', step: 2 },
-  merewatch: { name: 'Cadan', step: 3 },
-  sunward: { name: 'Iona', step: 4 },
-  fordwatch: { name: 'Merrin', step: 5 },
-  borderhaven: { name: 'Kest', step: 6 },
-  lanternhold: { name: 'Halden', step: 6 },
+export const blacksmiths: Record<TownId, { name: string; step: number; levels: readonly [number, number] }> = {
+  ashford: { name: 'Brenn', step: 0, levels: [1, 5] },
+  greyhaven: { name: 'Orla', step: 1, levels: [8, 13] },
+  rimegate: { name: 'Hollis', step: 2, levels: [21, 27] },
+  merewatch: { name: 'Cadan', step: 3, levels: [32, 40] },
+  sunward: { name: 'Iona', step: 4, levels: [42, 50] },
+  fordwatch: { name: 'Merrin', step: 5, levels: [51, 62] },
+  borderhaven: { name: 'Kest', step: 6, levels: [65, 78] },
+  lanternhold: { name: 'Halden', step: 6, levels: [79, 99] },
 }
 
 export function blacksmithBreakage(town: TownId) {
   return Math.min(MAX_BREAKAGE, Math.floor((30 + 10 * blacksmiths[town].step) * 100 / 3) / 100)
 }
 
+export function forgeMaterialLimits(town: TownId) {
+  const min = 2 + Math.floor(blacksmiths[town].step / 2)
+  return { min, max: min + 2 }
+}
+
+export function validForgeQuantities(town: TownId, quantities: unknown): quantities is ForgeQuantities {
+  if (!Array.isArray(quantities) || quantities.length !== 2 || !quantities.every(count => Number.isSafeInteger(count) && count > 0)) return false
+  const { min, max } = forgeMaterialLimits(town)
+  const total = quantities[0] + quantities[1]
+  return total >= min && total <= max
+}
+
 export interface ForgedGear {
   id: string
   mold: MoldId
+  level: number
+  town?: TownId
   quality: Quality
   mix: ForgeMix
+  quantities: ForgeQuantities
   special: ForgeMaterial | null
   rank: number
 }
 
 export function moldFor(id: MoldId): Mold {
   return molds[id]
+}
+
+export function legacyMoldLevel(id: MoldId) {
+  const mold = molds[id]
+  return mold && 'level' in mold ? mold.level : undefined
 }
 
 export function fitsMold(mold: MoldId, slot: 0 | 1, material: ForgeMaterial) {
@@ -135,14 +190,25 @@ export function forgedModifiers(gear: ForgedGear): Partial<Stats> {
   const mold = moldFor(gear.mold)
   const quality = qualitySteps[gear.quality]
   const result = { ...mold.stats }
+  const levels = gear.town ? gear.level - 1 : 0
+  if (mold.kind === 'weapon') {
+    result.power = (result.power ?? 0) + Math.round(levels * 1.65)
+    if (result.armor) result.armor += Math.round(levels * .2)
+    if (result.mana) result.mana += Math.round(levels * .23)
+  } else {
+    result.armor = (result.armor ?? 0) + Math.round(levels * (gear.mold === 'plateArmor' ? .68 : .43))
+    result.health = (result.health ?? 0) + Math.round(levels * (gear.mold === 'plateArmor' ? 1.05 : 1.22))
+  }
   const grade: Partial<Stats> = mold.kind === 'weapon'
-    ? { power: 2 * quality + Math.round((mold.stats.power ?? 0) * weaponMastery[gear.quality] * (.25 + .75 * mold.level / 99)) }
+    ? { power: 2 * quality + Math.round((result.power ?? 0) * weaponMastery[gear.quality] * (.25 + .75 * gear.level / 99)) }
     : { armor: quality, health: 2 * quality }
-  const inputs = [...gear.mix, ...(gear.special ? [gear.special] : [])]
-  const modifiers: Partial<Stats>[] = [grade, ...inputs.map(id => forgeMaterials[id].stats)]
-  for (const modifier of modifiers) {
+  const modifiers: { stats: Partial<Stats>; weight: number }[] = [{ stats: grade, weight: 1 }, ...gear.mix.map((id, slot) => ({
+    stats: forgeMaterials[id].stats, weight: 1 + .25 * (gear.quantities[slot] - 1),
+  }))]
+  if (gear.special) modifiers.push({ stats: forgeMaterials[gear.special].stats, weight: 1 })
+  for (const { stats: modifier, weight } of modifiers) {
     for (const key of Object.keys(modifier) as (keyof Stats)[]) {
-      result[key] = (result[key] ?? 0) + (modifier[key] ?? 0)
+      result[key] = (result[key] ?? 0) + Math.round((modifier[key] ?? 0) * weight)
     }
   }
   return result
@@ -157,11 +223,15 @@ const rates = [
   [10, 12, 16, 23, 20, 15, 4],
 ]
 
-export function forgeOdds(town: TownId, mix: ForgeMix) {
-  const rarity = forgeMaterials[mix[0]].rarity + forgeMaterials[mix[1]].rarity
+export function forgeOdds(town: TownId, mix: ForgeMix, quantities: ForgeQuantities) {
+  const total = quantities[0] + quantities[1]
+  const recipeRarity = (forgeMaterials[mix[0]].rarity * quantities[0] + forgeMaterials[mix[1]].rarity * quantities[1]) / total
+  const scale = Math.min(4, 2 * (recipeRarity - 1) + .35 * (total - forgeMaterialLimits(town).min))
+  const low = Math.floor(scale)
+  const high = Math.ceil(scale)
   const breakage = blacksmithBreakage(town)
   return outcomes.map((outcome, index) => ({
     outcome,
-    percent: index === 0 ? breakage : rates[rarity - 2][index] * (100 - breakage) / 90,
+    percent: index === 0 ? breakage : (rates[low][index] + (rates[high][index] - rates[low][index]) * (scale - low)) * (100 - breakage) / 90,
   }))
 }

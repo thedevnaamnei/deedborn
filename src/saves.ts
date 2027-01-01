@@ -1,13 +1,13 @@
 import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
 import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
-import { fitsMold, forgeMaterialIds, forgeMaterials, moldFor, moldIds, type ForgeMaterial } from './forge-data'
+import { blacksmiths, fitsMold, forgeMaterialIds, forgeMaterials, forgePatternIds, legacyMoldLevel, moldFor, moldIds, validForgeQuantities, type ForgeMaterial, type ForgePatternId, type ForgedGear } from './forge-data'
 import { guildQuestIds, questFor, questIds, type QuestId, type QuestJournal } from './quests'
 import { storySteps } from './story'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
-const schemaVersion = 11
+const schemaVersion = 12
 
 export interface SaveRecord {
   schemaVersion: typeof schemaVersion
@@ -102,6 +102,12 @@ function validateSave(value: unknown): SaveRecord | null {
     if (save.schemaVersion < 10) character = { ...character, guildLettersRead: [] }
     if (save.schemaVersion < 11) character = { ...character, storyStep: 0, storyLetterRead: -1,
       upgrades: { ...startingUpgrades, ...character.upgrades }, armorUpgrades: { ...startingArmorUpgrades, ...character.armorUpgrades } }
+    if (save.schemaVersion < 12 && Array.isArray(character.forgedGear)) character = {
+      ...character,
+      forgedGear: character.forgedGear.map(gear => gear && ({
+        ...gear, level: legacyMoldLevel(gear.mold) ?? 0, quantities: [1, 1],
+      })),
+    }
   }
   const avatar = character?.avatar
   const max = Number.MAX_SAFE_INTEGER
@@ -176,6 +182,7 @@ function validForging(character: Character) {
     if (!gear || typeof gear.id !== 'string' || !/^f-[1-9]\d*$/.test(gear.id)
       || !integerBetween(Number(gear.id.slice(2)), 1, nextForgeId - 1) || seen.has(gear.id)
       || !moldIds.includes(gear.mold) || !Object.prototype.hasOwnProperty.call(qualities, gear.quality)
+      || !validForgeRecipe(gear)
       || !integerBetween(gear.rank, 0, qualities[gear.quality].cap)
       || !Array.isArray(gear.mix) || gear.mix.length !== 2 || !gear.mix.every(id => forgeMaterialIds.includes(id))
       || !fitsMold(gear.mold, 0, gear.mix[0]) || !fitsMold(gear.mold, 1, gear.mix[1])
@@ -183,10 +190,17 @@ function validForging(character: Character) {
     seen.add(gear.id)
   }
   const validSlot = (id: string | null, kind: 'weapon' | 'armor') =>
-    id === null || forgedGear.some(gear => gear.id === id && moldFor(gear.mold).kind === kind && moldFor(gear.mold).level <= level)
+    id === null || forgedGear.some(gear => gear.id === id && moldFor(gear.mold).kind === kind && gear.level <= level)
   return validSlot(forgedWeapon, 'weapon') && validSlot(forgedArmor, 'armor')
 }
 
+function validForgeRecipe(gear: ForgedGear) {
+  if (gear.town === undefined) return integerBetween(gear.level, 1, LEVEL_CAP) && gear.level === legacyMoldLevel(gear.mold) && Array.isArray(gear.quantities)
+    && gear.quantities.length === 2 && gear.quantities.every(count => count === 1)
+  if (!isTown(gear.town) || !forgePatternIds.includes(gear.mold as ForgePatternId)) return false
+  const [low, high] = blacksmiths[gear.town].levels
+  return integerBetween(gear.level, low, high) && validForgeQuantities(gear.town, gear.quantities)
+}
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(databaseName, 1)

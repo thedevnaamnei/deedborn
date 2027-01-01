@@ -1,5 +1,5 @@
 import type { Character, GearItem, Material } from './game'
-import type { ForgeMaterial, ForgeTier } from './forge-data'
+import { dungeonMaterials, type ForgeMaterial, type ForgeTier } from './forge-data'
 import { xpForLevel } from './progression'
 
 export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight' | 'rimewolf' | 'warden' | 'revenant' | 'stalker' | 'sentinel' | 'sunRevenant' | 'lockSentry' | 'moorRevenant' | 'beaconGuard' | 'vale'
@@ -41,7 +41,7 @@ export const enemies: Record<EnemyId, Enemy> = {
 
 export interface MaterialDrop { id: Material; count: number }
 interface GearChance { chance: number; item: GearItem }
-interface BossReward { xp: number; coins: number; guaranteed: GearItem; bonus?: readonly GearChance[]; specialPool?: readonly ForgeMaterial[] }
+interface BossReward { coins: number; guaranteed: GearItem; bonus?: readonly GearChance[]; specialPool?: readonly ForgeMaterial[] }
 export interface Encounter {
   id: string
   enemy: EnemyId
@@ -53,11 +53,10 @@ export interface Encounter {
   stage?: Stage
   materials?: readonly MaterialDrop[]
   gear?: readonly GearChance[]
-  xpFactor?: number
   coins?: number
   wanderer?: boolean
   inDungeon?: boolean
-  forgeDrop?: { tier: ForgeTier; slot: number }
+  forgeDrop?: { tier: ForgeTier; slot: number; pool: readonly [ForgeMaterial, ForgeMaterial, ForgeMaterial] }
   bossReward?: BossReward
   moves?: readonly EnemyMove[]
   story?: true
@@ -118,14 +117,14 @@ interface RouteDefinition {
   types: readonly EnemyId[]
   sites: readonly string[]
   material: Material
-  xpFactor?: number
   forgeTier?: ForgeTier
   find?: readonly GearChance[]
   wanderer?: { enemy: EnemyId; place: string; level: number }
   boss?: { name: string; enemy: EnemyId; place: string; level: number; item: GearItem; bonus?: GearChance; specialPool?: readonly ForgeMaterial[]; moves?: readonly EnemyMove[] }
 }
 
-function makeRoute({ id, name, kind, links, range: [low, high], stage, types, sites, material, xpFactor = 1, forgeTier, find, boss, wanderer }: RouteDefinition): Expedition {
+function makeRoute({ id, name, kind, links, range: [low, high], stage, types, sites, material, forgeTier, find, boss, wanderer }: RouteDefinition): Expedition {
+  const pool = kind === 'dungeon' ? dungeonMaterials[id as DungeonId] : undefined
   const encounters: Encounter[] = sites.map((place, index) => {
     const [x, y] = positions[index]
     const supplies = routeSupplies[id]
@@ -133,14 +132,14 @@ function makeRoute({ id, name, kind, links, range: [low, high], stage, types, si
     const materials: MaterialDrop[] = [{ id: 'scrap', count: 1 }, { id: material, count: kind === 'dungeon' && index % 3 === 2 ? 2 : 1 }]
     if (salvage) materials.push({ id: salvage, count: 1 })
     return { id: `${id}-${index + 1}`, enemy: types[index % types.length], place, x, y, level: low + Math.round((high - low) * index / (sites.length - 1)),
-      stage, inDungeon: kind === 'dungeon', xpFactor: xpFactor * (kind === 'dungeon' ? 1.28 : 1), coins: Math.min(12, 2 + Math.floor((low + index) / 4)),
-      materials, gear: find, forgeDrop: forgeTier ? { tier: forgeTier, slot: index % 3 } : undefined }
+      stage, inDungeon: kind === 'dungeon', coins: Math.min(12, 2 + Math.floor((low + index) / 4)),
+      materials, gear: find, forgeDrop: forgeTier && pool ? { tier: forgeTier, slot: index % 3, pool } : undefined }
   })
   if (wanderer) encounters.push({ id: `${id}-wanderer`, ...wanderer, x: 83, y: 43, stage, wanderer: true })
   if (boss) encounters.push({ id: `${id}-boss`, enemy: boss.enemy, name: boss.name, place: boss.place, x: 83, y: 43, stage, level: boss.level, inDungeon: true, moves: boss.moves,
     materials: [{ id: 'scrap', count: 3 }, { id: material, count: 4 }],
-    forgeDrop: forgeTier ? { tier: forgeTier, slot: 0 } : undefined,
-    bossReward: { xp: enemyExperience(boss.level) * 3, coins: 4 + boss.level, guaranteed: boss.item, bonus: boss.bonus ? [boss.bonus] : [], specialPool: boss.specialPool } })
+    forgeDrop: forgeTier && pool ? { tier: forgeTier, slot: 0, pool } : undefined,
+    bossReward: { coins: 4 + boss.level, guaranteed: boss.item, bonus: boss.bonus ? [boss.bonus] : [], specialPool: boss.specialPool } })
   return { kind, name, links, encounters }
 }
 
@@ -172,75 +171,75 @@ export const maps: Record<MapId, WorldMap> = {
   vault: makeRoute({ id: 'vault', name: 'Ember Vault', kind: 'dungeon', links: ['cinder'], range: [17, 20], stage: 'dungeon', types: ['knight', 'stone'], material: 'core', forgeTier: 3,
     sites: ['Iron Threshold', 'Coal Bridge', 'Cinder Hall', 'Bellows Room', 'Dross Ramp', 'Cooling Gallery', 'Furnace Steps', 'Gate Chain', 'Black Grate', 'Inner Works', 'Fire Shelf', 'Vault Antechamber'],
     find: [{ chance: .13, item: { kind: 'armor', id: 'cinderPlate' } }, { chance: .10, item: { kind: 'weapon', id: 'cinderPike' } }], boss: { name: 'Furnace Guardian', enemy: 'knight', place: 'Heart Chamber', level: 22, item: { kind: 'weapon', id: 'furnaceShield' }, bonus: { chance: .30, item: { kind: 'armor', id: 'vaultMantle' } } } }),
-  whitepine: makeRoute({ id: 'whitepine', name: 'Whitepine Reach', kind: 'field', links: ['cinder', 'rimegate'], range: [21, 24], stage: 'snow', types: ['rimewolf', 'knight', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+  whitepine: makeRoute({ id: 'whitepine', name: 'Whitepine Reach', kind: 'field', links: ['cinder', 'rimegate'], range: [21, 24], stage: 'snow', types: ['rimewolf', 'knight', 'rimewolf'], material: 'glass',
     sites: ['Snowmelt Bridge', 'Fir Bend', 'White Hollow', 'Timber Track', 'Fallen Pine', 'Cold Brook', 'Hunter’s Switchback', 'Firbank', 'Hush Clearing', 'Lantern Post', 'Drift Edge', 'Gate Slope'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'rimeAxe' } }, { chance: .14, item: { kind: 'armor', id: 'winterMail' } }],
     wanderer: { enemy: 'warden', place: 'Old Ice Cairn', level: 26 } }),
   rimegate: { kind: 'town', name: 'Rimegate', links: ['whitepine', 'glacier'] },
-  glacier: makeRoute({ id: 'glacier', name: 'Glacier Step', kind: 'field', links: ['rimegate', 'crown', 'spire'], range: [25, 27], stage: 'snow', types: ['warden', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+  glacier: makeRoute({ id: 'glacier', name: 'Glacier Step', kind: 'field', links: ['rimegate', 'crown', 'spire'], range: [25, 27], stage: 'snow', types: ['warden', 'rimewolf'], material: 'glass',
     sites: ['Blue Bridge', 'Snowglass Bank', 'Ice Lantern', 'Upper Fork', 'Quiet Crevasse', 'Rope Crossing', 'Gleam Shelf', 'Frostwind Bend', 'Wayfarer’s Rest', 'Sky Stair', 'North Face', 'Ice Gate'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'glacierStaff' } }, { chance: .14, item: { kind: 'armor', id: 'glacierPlate' } }],
     wanderer: { enemy: 'revenant', place: 'Veiled Gate', level: 29 } }),
-  crown: makeRoute({ id: 'crown', name: 'Storm Crown', kind: 'field', links: ['glacier', 'redwater'], range: [28, 30], stage: 'snow', types: ['revenant', 'warden', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+  crown: makeRoute({ id: 'crown', name: 'Storm Crown', kind: 'field', links: ['glacier', 'redwater'], range: [28, 30], stage: 'snow', types: ['revenant', 'warden', 'rimewolf'], material: 'glass',
     sites: ['Watch Ridge', 'Windbreak', 'The Narrow', 'Broken Beacon', 'Shiver Stones', 'North Stair', 'Cairn Shelf', 'Snow Arch', 'Old Standard', 'Thunder Ledge', 'Summit Walk', 'High Watch'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'galeBow' } }, { chance: .14, item: { kind: 'armor', id: 'glacierPlate' } }] }),
-  spire: makeRoute({ id: 'spire', name: 'Hollow Spire', kind: 'dungeon', links: ['glacier'], range: [25, 30], stage: 'dungeon', types: ['warden', 'revenant'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  spire: makeRoute({ id: 'spire', name: 'Hollow Spire', kind: 'dungeon', links: ['glacier'], range: [25, 30], stage: 'dungeon', types: ['warden', 'revenant'], material: 'core', forgeTier: 3,
     sites: ['Ice Threshold', 'Broken Lift', 'Blue Gallery', 'Lantern Shaft', 'North Vault', 'Glass Steps', 'Cold Chapel', 'Frozen Aqueduct', 'Lower Landing', 'Glaive Hall', 'Keep Stair', 'Throne Passage'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'galeBow' } }, { chance: .18, item: { kind: 'armor', id: 'glacierPlate' } }],
     boss: { name: 'Hollow Castellan', enemy: 'revenant', place: 'The Hollow Throne', level: 32, item: { kind: 'weapon', id: 'spireSword' }, bonus: { chance: .30, item: { kind: 'armor', id: 'spireMantle' } } } }),
-  redwater: makeRoute({ id: 'redwater', name: 'Redwater March', kind: 'field', links: ['crown', 'merewatch'], range: [31, 35], stage: 'forest', types: ['stalker', 'revenant'], material: 'glass', xpFactor: 1.18,
+  redwater: makeRoute({ id: 'redwater', name: 'Redwater March', kind: 'field', links: ['crown', 'merewatch'], range: [31, 35], stage: 'forest', types: ['stalker', 'revenant'], material: 'glass',
     sites: ['Rust Banks', 'Oxbow Ford', 'Sedge Hollow', 'Red Reeds', 'Stone Footpath', 'Reed Bridge', 'Willow Drift', 'Far Sandbar', 'Lost Ferry', 'Silt Island', 'Water Stairs', 'Palisade Approach'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'marchSpear' } }, { chance: .15, item: { kind: 'armor', id: 'marchMail' } }],
     wanderer: { enemy: 'sentinel', place: 'Abandoned Sluice', level: 37 } }),
   merewatch: { kind: 'town', name: 'Merewatch', links: ['redwater', 'copperwood'] },
-  copperwood: makeRoute({ id: 'copperwood', name: 'Copperwood', kind: 'field', links: ['merewatch', 'brassworks', 'glasswaste'], range: [36, 40], stage: 'forest', types: ['sentinel', 'stalker'], material: 'glass', xpFactor: 1.18,
+  copperwood: makeRoute({ id: 'copperwood', name: 'Copperwood', kind: 'field', links: ['merewatch', 'brassworks', 'glasswaste'], range: [36, 40], stage: 'forest', types: ['sentinel', 'stalker'], material: 'glass',
     sites: ['Copper Treeline', 'Leaf Bridge', 'Old Mill Race', 'Fallen Bell', 'Woodcutters’ Bend', 'Coppice', 'Sluice Path', 'Amber Clearing', 'Brass Cairn', 'Foundry Gate', 'Dry Run', 'Southern Glade'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'copperAxe' } }, { chance: .15, item: { kind: 'armor', id: 'brassPlate' } }],
     wanderer: { enemy: 'sunRevenant', place: 'Buried Watchpost', level: 42 } }),
-  brassworks: makeRoute({ id: 'brassworks', name: 'Old Brassworks', kind: 'dungeon', links: ['copperwood'], range: [35, 40], stage: 'dungeon', types: ['sentinel', 'stalker'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  brassworks: makeRoute({ id: 'brassworks', name: 'Old Brassworks', kind: 'dungeon', links: ['copperwood'], range: [35, 40], stage: 'dungeon', types: ['sentinel', 'stalker'], material: 'core', forgeTier: 3,
     sites: ['Coal Ramp', 'Gear Hall', 'Broken Hoist', 'Water Gate', 'Crucible Steps', 'Copper Walk', 'Tuyere Room', 'Hammer Floor', 'Mold Gallery', 'Dross Chamber', 'Shutter Bridge', 'Furnace Door'],
     find: [{ chance: .18, item: { kind: 'armor', id: 'brassPlate' } }],
     boss: { name: 'Brass Foreman', enemy: 'sentinel', place: 'Central Hearth', level: 43, item: { kind: 'weapon', id: 'brassStaff' } } }),
-  glasswaste: makeRoute({ id: 'glasswaste', name: 'Glasswaste', kind: 'field', links: ['copperwood', 'sunward'], range: [41, 45], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass', xpFactor: 1.18,
+  glasswaste: makeRoute({ id: 'glasswaste', name: 'Glasswaste', kind: 'field', links: ['copperwood', 'sunward'], range: [41, 45], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass',
     sites: ['Dusty Ford', 'Shard Verge', 'Covered Well', 'Glass Teeth', 'Salt Flat', 'Shade Rock', 'Wind Road', 'Long Dune', 'Lost Outpost', 'Dried Channel', 'Last Marker', 'Oasis Trail'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'sunwardTome' } }, { chance: .15, item: { kind: 'armor', id: 'sunCoat' } }],
     wanderer: { enemy: 'sunRevenant', place: 'Oasis Watch', level: 47 } }),
   sunward: { kind: 'town', name: 'Sunward', links: ['glasswaste', 'citadel'] },
-  citadel: makeRoute({ id: 'citadel', name: 'High Citadel', kind: 'field', links: ['sunward', 'archive', 'salt-road'], range: [46, 50], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass', xpFactor: 1.18,
+  citadel: makeRoute({ id: 'citadel', name: 'High Citadel', kind: 'field', links: ['sunward', 'archive', 'salt-road'], range: [46, 50], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass',
     sites: ['Outer Steps', 'South Bastion', 'Glaive Terrace', 'Dune Gate', 'Broken Parapet', 'Flag Court', 'Old Cistern', 'Lookout Wall', 'Red Stair', 'Top Walk', 'Sun Gate', 'Watch Tower'],
     find: [{ chance: .14, item: { kind: 'weapon', id: 'citadelBow' } }, { chance: .16, item: { kind: 'armor', id: 'sunCoat' } }] }),
-  archive: makeRoute({ id: 'archive', name: 'Buried Archive', kind: 'dungeon', links: ['citadel'], range: [45, 50], stage: 'dungeon', types: ['sunRevenant', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  archive: makeRoute({ id: 'archive', name: 'Buried Archive', kind: 'dungeon', links: ['citadel'], range: [45, 50], stage: 'dungeon', types: ['sunRevenant', 'sentinel'], material: 'core', forgeTier: 3,
     sites: ['Scroll Steps', 'Seal Gallery', 'Scribe Court', 'Dry Well', 'Index Hall', 'Storage Vault', 'Upper Stack', 'Bronze Screen', 'Lower Stack', 'Reading Hall', 'Seal Stair', 'Warden’s Door'],
     find: [{ chance: .17, item: { kind: 'weapon', id: 'citadelBow' } }, { chance: .14, item: { kind: 'armor', id: 'sunCoat' } }],
     boss: { name: 'Archive Warden', enemy: 'sunRevenant', place: 'The Inner Archive', level: 52, item: { kind: 'weapon', id: 'archiveSword' }, bonus: { chance: .30, item: { kind: 'armor', id: 'archivePlate' } } } }),
-  'salt-road': makeRoute({ id: 'salt-road', name: 'Salt Road', kind: 'field', links: ['citadel', 'fordwatch', 'reed-basin'], range: [51, 57], stage: 'dust', types: ['stalker', 'lockSentry'], material: 'glass', xpFactor: 1.18,
+  'salt-road': makeRoute({ id: 'salt-road', name: 'Salt Road', kind: 'field', links: ['citadel', 'fordwatch', 'reed-basin'], range: [51, 57], stage: 'dust', types: ['stalker', 'lockSentry'], material: 'glass',
     sites: ['Salt Marker', 'Spillway', 'Reed Bank', 'Mooring Post', 'White Rocks', 'North Sluice', 'Wagon Wharf', 'Drainage Cut', 'Gravel Shelf', 'Signpost', 'Old Toll', 'Ford Approach'],
     find: [{ chance: .2, item: { kind: 'weapon', id: 'fordSpear' } }, { chance: .16, item: { kind: 'armor', id: 'fordMail' } }], wanderer: { enemy: 'lockSentry', place: 'Flooded Ramp', level: 61 } }),
   fordwatch: { kind: 'town', name: 'Fordwatch', links: ['salt-road', 'reed-basin'] },
-  'reed-basin': makeRoute({ id: 'reed-basin', name: 'Reed Basin', kind: 'field', links: ['salt-road', 'fordwatch', 'lockVault', 'old-border'], range: [58, 64], stage: 'forest', types: ['lockSentry', 'stalker'], material: 'glass', xpFactor: 1.18,
+  'reed-basin': makeRoute({ id: 'reed-basin', name: 'Reed Basin', kind: 'field', links: ['salt-road', 'fordwatch', 'lockVault', 'old-border'], range: [58, 64], stage: 'forest', types: ['lockSentry', 'stalker'], material: 'glass',
     sites: ['Rush Bank', 'Float Bridge', 'White Pier', 'Shallow Lock', 'Flooded Meadow', 'Barge Reach', 'Spare Gate', 'Boathouse', 'Braided Channel', 'Cattail Bend', 'Broken Weir', 'Water Road'],
     find: [{ chance: .2, item: { kind: 'weapon', id: 'fordBow' } }, { chance: .15, item: { kind: 'armor', id: 'fordMail' } }] }),
-  lockVault: makeRoute({ id: 'lockVault', name: 'Lock Vault', kind: 'dungeon', links: ['reed-basin'], range: [56, 62], stage: 'dungeon', types: ['lockSentry', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  lockVault: makeRoute({ id: 'lockVault', name: 'Lock Vault', kind: 'dungeon', links: ['reed-basin'], range: [56, 62], stage: 'dungeon', types: ['lockSentry', 'sentinel'], material: 'core', forgeTier: 3,
     sites: ['Intake Grate', 'Lower Stairs', 'Screen Pit', 'Sluice Gallery', 'Overflow Pipe', 'Counterweight', 'Wet Steps', 'Pulley Walk', 'Silt Room', 'Spare Shaft', 'Flood Gate', 'Lock Deck'],
     find: [{ chance: .22, item: { kind: 'weapon', id: 'fordStaff' } }], boss: { name: 'The Deep Lockkeeper', enemy: 'lockSentry', place: 'Counterweight Hall', level: 65, item: { kind: 'weapon', id: 'lockOath' } } }),
-  'old-border': makeRoute({ id: 'old-border', name: 'Old Border Road', kind: 'field', links: ['reed-basin', 'borderhaven', 'high-moor'], range: [65, 71], stage: 'forest', types: ['moorRevenant', 'knight'], material: 'glass', xpFactor: 1.18,
+  'old-border': makeRoute({ id: 'old-border', name: 'Old Border Road', kind: 'field', links: ['reed-basin', 'borderhaven', 'high-moor'], range: [65, 71], stage: 'forest', types: ['moorRevenant', 'knight'], material: 'glass',
     sites: ['Boundary Cairn', 'Old Stile', 'Birch Rise', 'Half Gate', 'Whetstone', 'South Bell', 'Lookout', 'Brush Path', 'Long Wall', 'Broken Camp', 'Mill Road', 'Heather Step'],
     find: [{ chance: .18, item: { kind: 'weapon', id: 'borderAxe' } }, { chance: .14, item: { kind: 'armor', id: 'borderMail' } }], wanderer: { enemy: 'moorRevenant', place: 'The Boundary Stone', level: 75 } }),
   borderhaven: { kind: 'town', name: 'Borderhaven', links: ['old-border', 'high-moor'] },
-  'high-moor': makeRoute({ id: 'high-moor', name: 'High Moor', kind: 'field', links: ['old-border', 'borderhaven', 'relayVault', 'beacon-road'], range: [72, 78], stage: 'snow', types: ['moorRevenant', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+  'high-moor': makeRoute({ id: 'high-moor', name: 'High Moor', kind: 'field', links: ['old-border', 'borderhaven', 'relayVault', 'beacon-road'], range: [72, 78], stage: 'snow', types: ['moorRevenant', 'rimewolf'], material: 'glass',
     sites: ['Covered Post', 'Heather Bank', 'Mud Shelf', 'High Stones', 'Fog Gate', 'Sheep Fold', 'Ridge Sign', 'Broken Relay', 'Boulder Trail', 'Scrub Oak', 'Cloud Fork', 'Moor Crest'],
     find: [{ chance: .18, item: { kind: 'weapon', id: 'moorTome' } }, { chance: .15, item: { kind: 'armor', id: 'borderMail' } }] }),
-  relayVault: makeRoute({ id: 'relayVault', name: 'Relay Vault', kind: 'dungeon', links: ['high-moor'], range: [72, 78], stage: 'dungeon', types: ['moorRevenant', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  relayVault: makeRoute({ id: 'relayVault', name: 'Relay Vault', kind: 'dungeon', links: ['high-moor'], range: [72, 78], stage: 'dungeon', types: ['moorRevenant', 'sentinel'], material: 'core', forgeTier: 3,
     sites: ['Round Arch', 'Lantern Rack', 'Cold Store', 'Cable Shaft', 'Long Cellar', 'Rock Cut', 'Relay Well', 'Black Step', 'Cog Room', 'Anchor Post', 'Stair Hall', 'Signal Lift'],
     find: [{ chance: .18, item: { kind: 'weapon', id: 'moorTome' } }], boss: { name: 'Relay Revenant', enemy: 'moorRevenant', place: 'Signal Engine', level: 81, item: { kind: 'armor', id: 'relayMantle' } } }),
-  'beacon-road': makeRoute({ id: 'beacon-road', name: 'Beacon Road', kind: 'field', links: ['high-moor', 'lanternhold', 'beacon-ridge'], range: [79, 85], stage: 'dust', types: ['beaconGuard', 'knight'], material: 'glass', xpFactor: 1.18,
+  'beacon-road': makeRoute({ id: 'beacon-road', name: 'Beacon Road', kind: 'field', links: ['high-moor', 'lanternhold', 'beacon-ridge'], range: [79, 85], stage: 'dust', types: ['beaconGuard', 'knight'], material: 'glass',
     sites: ['Lamp Stone', 'Crooked Mile', 'Brazier Slope', 'Ocher Field', 'North Pillar', 'Rook Perch', 'Flat Bridge', 'Warden’s Walk', 'High Pines', 'Clay Step', 'Signal Lane', 'Watch Gate'],
     find: [{ chance: .19, item: { kind: 'weapon', id: 'lanternBow' } }, { chance: .17, item: { kind: 'armor', id: 'lanternPlate' } }], wanderer: { enemy: 'beaconGuard', place: 'First Beacon', level: 90 } }),
   lanternhold: { kind: 'town', name: 'Lanternhold', links: ['beacon-road', 'beacon-ridge'] },
-  'beacon-ridge': makeRoute({ id: 'beacon-ridge', name: 'Beacon Ridge', kind: 'field', links: ['beacon-road', 'lanternhold', 'lampworks', 'last-causeway'], range: [86, 92], stage: 'clearing', types: ['beaconGuard', 'moorRevenant'], material: 'glass', xpFactor: 1.18,
+  'beacon-ridge': makeRoute({ id: 'beacon-ridge', name: 'Beacon Ridge', kind: 'field', links: ['beacon-road', 'lanternhold', 'lampworks', 'last-causeway'], range: [86, 92], stage: 'clearing', types: ['beaconGuard', 'moorRevenant'], material: 'glass',
     sites: ['Weatherpost', 'Ledge Path', 'Amber Crag', 'Dove Shelf', 'Glass Road', 'Overlook', 'Watch Picket', 'Forked Cairn', 'Flint Step', 'Beacon Seat', 'South Tower', 'Ridge Gate'],
     find: [{ chance: .16, item: { kind: 'weapon', id: 'ridgeStaff' } }, { chance: .16, item: { kind: 'armor', id: 'lanternPlate' } }] }),
-  lampworks: makeRoute({ id: 'lampworks', name: 'Lampworks', kind: 'dungeon', links: ['beacon-ridge'], range: [85, 99], stage: 'dungeon', types: ['beaconGuard', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+  lampworks: makeRoute({ id: 'lampworks', name: 'Lampworks', kind: 'dungeon', links: ['beacon-ridge'], range: [85, 99], stage: 'dungeon', types: ['beaconGuard', 'sentinel'], material: 'core', forgeTier: 3,
     sites: ['Glass Rack', 'Forge Mouth', 'Charcoal Cut', 'Wick Store', 'Lamplight Hall', 'Red Tongs', 'Stack Door', 'Fitting Bench', 'Grand Furnace', 'Oil Store', 'Cooling Bed', 'Foundry Stairs'],
     find: [{ chance: .2, item: { kind: 'weapon', id: 'ridgeStaff' } }], boss: {
       name: 'The Keeper of Cinders', enemy: 'beaconGuard', place: 'The Lens Furnace', level: 99, item: { kind: 'weapon', id: 'keepersTome' },
@@ -248,7 +247,7 @@ export const maps: Record<MapId, WorldMap> = {
       moves: [{ name: 'Furnace hammer', damage: 158, heavy: true }, { name: 'Seal the lens', damage: 0, guard: true },
         { name: 'Cinder sweep', damage: 109 }, { name: 'Vent the furnace', damage: 0 }],
     } }),
-  'last-causeway': makeRoute({ id: 'last-causeway', name: 'Last Causeway', kind: 'field', links: ['beacon-ridge'], range: [93, 99], stage: 'causeway', types: ['beaconGuard', 'moorRevenant', 'lockSentry'], material: 'core', xpFactor: 1.18,
+  'last-causeway': makeRoute({ id: 'last-causeway', name: 'Last Causeway', kind: 'field', links: ['beacon-ridge'], range: [93, 99], stage: 'causeway', types: ['beaconGuard', 'moorRevenant', 'lockSentry'], material: 'core',
     sites: ['First Span', 'West Verge', 'Dry Dock', 'Broken Arch', 'Bridge Foot', 'Pennant Walk', 'Supply Ramp', 'Guard Post', 'South Span', 'Lift Walk', 'Gate Approach', 'Far Pier'],
     find: [{ chance: .2, item: { kind: 'weapon', id: 'causewaySpear' } }, { chance: .16, item: { kind: 'armor', id: 'causewayMail' } }] }),
 }
@@ -319,7 +318,7 @@ export function encounterEnemy(encounter: Encounter): Enemy {
 }
 
 export function encounterExperience(encounter: Encounter) {
-  return encounter.bossReward?.xp ?? Math.round(enemyExperience(encounter.level) * (encounter.xpFactor ?? 1))
+  return Math.round(enemyExperience(encounter.level) * (encounter.level >= 21 ? 1.18 : 1))
 }
 
 export function encounterCoins(encounter: Encounter) {

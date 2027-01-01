@@ -14,7 +14,7 @@ import { activeWeapon, advanceStory, carryVitals, claimEncounter, qualities, tur
 import { abandonQuest, acceptQuest, availableGuildQuests, questFor, readGuildLetters, type QuestId, type QuestNpc } from './quests'
 import { attemptForge } from './forge'
 import { useInstallPrompt } from './install'
-import { moldFor, type ForgeMaterial, type ForgeMix, type MoldId } from './forge-data'
+import { moldFor, type ForgeMaterial, type ForgeMix, type ForgePatternId, type ForgeQuantities } from './forge-data'
 import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
 import { atStoryDestination, currentStory, storyLetter, storySteps } from './story'
@@ -253,11 +253,11 @@ export function App() {
     }
   }
 
-  async function forge(mold: MoldId, mix: ForgeMix, special: ForgeMaterial | null) {
+  async function forge(mold: ForgePatternId, mix: ForgeMix, quantities: ForgeQuantities, special: ForgeMaterial | null) {
     if (!save || operation.current || conflict) return
-    const result = attemptForge(save.character, mold, mix, special)
+    const result = attemptForge(save.character, mold, mix, quantities, special)
     if (!result) return
-    const message = result.gear ? `${qualities[result.gear.quality].name} ${moldFor(mold).name} forged · Saved` : 'The item broke. The selected materials were consumed · Saved'
+    const message = result.gear ? `${qualities[result.gear.quality].name} ${moldFor(mold).name} · Lv. ${result.gear.level} · Saved` : 'The item broke. The selected materials were consumed · Saved'
     if (await persist(result.character, message)) setLastForged(result.gear?.id ?? null)
   }
 
@@ -273,7 +273,7 @@ export function App() {
         <a className="title-download" href={`${import.meta.env.BASE_URL}downloads/deedborn-soundtrack.zip`} download="Deedborn Original Soundtrack.zip">Download Music <span aria-hidden="true">↓</span></a>
       </nav>
       <small className="title-release">
-        <span>Version 1.0.0</span>
+        <span>Version 1.0.1</span>
         <span aria-hidden="true">·</span>
         <a href={licenseUrl} target="_blank" rel="noopener">© 2027 Sayantan Bakshi</a>
       </small>

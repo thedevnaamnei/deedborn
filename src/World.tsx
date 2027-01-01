@@ -95,7 +95,7 @@ export function FieldMap({ character, busy, error, conflict, notice, onReload, o
   const overleveled = levels && character.level > levels[1]
   const status = overleveled ? 'Above recommended level · No encounters' : remaining.length ? `${remaining.length} encounters left` : 'Area cleared'
   return <main className="map-page field-map" style={{ backgroundImage: `url(${mapArt[character.mapId]})` }}>
-    <MapHeader name={map.name} description={`${map.kind === 'dungeon' ? 'Dungeon · ' : ''}${range} · ${status}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} onCharacter={onCharacter} onAbandonQuest={onAbandonQuest} guildMail={guildMail} />
+    <MapHeader name={map.name} description={`${map.kind === 'dungeon' ? 'Dungeon loot · Standard XP · ' : ''}${range} · ${status}`} character={character} disabled={locked} onSaveAndExit={onSaveAndExit} onInventory={onInventory} onTree={onTree} onCharacter={onCharacter} onAbandonQuest={onAbandonQuest} guildMail={guildMail} />
     {storyMarker && <div className="map-story">{storyMarker}</div>}
     <div className="map-locations encounter-locations" aria-label="Encounters">
       {remaining.map(encounter => {

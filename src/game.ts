@@ -648,7 +648,7 @@ export function equipmentInfo(character: Character, item: EquipmentItem) {
     if (!forged) return undefined
     const mold = moldFor(forged.mold)
     return { kind: mold.kind, name: mold.name, icon: mold.kind === 'weapon' ? weapons[mold.weapon].icon : 'shield' as const,
-      quality: forged.quality, rank: forged.rank, level: mold.level, stats: forgedModifiers(forged),
+      quality: forged.quality, rank: forged.rank, level: forged.level, stats: forgedModifiers(forged),
       description: forged.special ? `Forged with ${forgeMaterials[forged.special].name}.` : 'Forged at a town blacksmith.' }
   }
   const gear = item.kind === 'weapon' ? weapons[item.id] : { ...armors[item.id], icon: 'shield' as const }
@@ -770,8 +770,9 @@ export function rollEncounterLoot(encounter: Encounter, random = Math.random): L
   }
   const source = encounter.forgeDrop
   if (source) {
-    const grade = source.tier === 3 ? 2 : 1
-    loot.push({ kind: 'forgeMaterial', id: ordinaryMaterials[grade][source.slot], count: boss ? 2 : 1 })
+    const count = Math.min(3, 1 + Math.floor((encounter.level - 1) / 30))
+    const materials = boss ? source.pool : [source.pool[source.slot]]
+    for (const id of materials) loot.push({ kind: 'forgeMaterial', id, count })
     const roll = random()
     const extra = source.tier === 1 ? (roll < .08 ? 2 : null)
       : source.tier === 2 ? (roll < .05 ? 3 : roll < .35 ? 2 : null)
