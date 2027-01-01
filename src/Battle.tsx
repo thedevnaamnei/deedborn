@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { AvatarArt } from './AvatarArt'
 import { battleArt, enemyArt } from './art'
 import { actionDetails, actionIcon, actionName, activeWeapon, availableActions, canUseAction, gearCount, materialNames, enemyIntent, isPotion, lootDetails, playTurn, rollEncounterLoot, startBattle, stats, LEVEL_CAP, type Action, type BattleEntry, type BattleState, type Character, type InventoryItem, type LootItem } from './game'
@@ -18,9 +18,10 @@ interface BattleProps {
   onLeave: () => void
   onInventory: (item: InventoryItem) => void
   onReload: () => void
+  guildMail: ReactNode
 }
 
-export function Battle({ character, savedCharacter, encounter, onSave, onLeave, onInventory, onReload }: BattleProps) {
+export function Battle({ character, savedCharacter, encounter, onSave, onLeave, onInventory, onReload, guildMail }: BattleProps) {
   const [enemy] = useState(() => encounterEnemy(encounter))
   const [loot, setLoot] = useState<LootItem[]>([])
   const [battle, setBattle] = useState(() => startBattle(character, enemy))
@@ -133,7 +134,10 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
 
   return <main className="battle-page">
     <h1 className="visually-hidden">{encounter.place}</h1>
-    {trackingQuests && <div className="battle-quest-tools"><QuestTracker character={savedCharacter} /></div>}
+    {(trackingQuests || (rewardSaved && guildMail)) && <div className="battle-quest-tools">
+      {trackingQuests && <QuestTracker character={savedCharacter} />}
+      {rewardSaved && guildMail}
+    </div>}
     <section className="battleboard" ref={board} aria-label={`${enemy.name} encounter`}>
       <div className="battlefield" style={{ '--stage-art': `url(${battleArt[encounter.stage ?? 'clearing']})` } as CSSProperties}>
         <div className="battle-hud">

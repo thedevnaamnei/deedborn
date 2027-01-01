@@ -6,11 +6,11 @@ import { GeneralStore } from './GeneralStore'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
-import { CharacterDetails, QuestDialogue } from './QuestUi'
+import { CharacterDetails, GuildMail, QuestDialogue } from './QuestUi'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, deedbornLogo, loadGameArt, loadImage, mapArt } from './art'
 import { activeWeapon, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
-import { abandonQuest, acceptQuest, questFor, type QuestId, type QuestNpc } from './quests'
+import { abandonQuest, acceptQuest, availableGuildQuests, questFor, readGuildLetters, type QuestId, type QuestNpc } from './quests'
 import { attemptForge } from './forge'
 import { moldFor, type ForgeMaterial, type ForgeMix, type MoldId } from './forge-data'
 import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
@@ -193,6 +193,12 @@ export function App() {
     setQuestNpc(npc)
   }
 
+  function openGuildLetter() {
+    if (!save || operation.current || conflict) return
+    const next = readGuildLetters(save.character)
+    if (next !== save.character) void persist(next, notice)
+  }
+
   function changeQuest(id: QuestId, action: 'accept' | 'turn-in' | 'abandon') {
     if (!save || operation.current || conflict || (action !== 'abandon' && !questNpc)) return
     const current = save.character
@@ -249,12 +255,16 @@ export function App() {
 
   if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
+  const guildQuests = save ? availableGuildQuests(save.character) : []
+  const guildMail = save && guildQuests.length > 0
+    ? <GuildMail character={save.character} quests={guildQuests} disabled={saving || conflict} onRead={openGuildLetter} /> : null
+
   if (screen === 'hunt' && hunt) return <Battle character={hunt.character} savedCharacter={save?.character ?? hunt.character} encounter={hunt.encounter} onSave={saveBattle}
-    onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} />
+    onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} guildMail={guildMail} />
 
   if (!save) return null
   const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu'),
-    onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon') }
+    onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon'), guildMail }
   const sheet = showCharacter && <CharacterDetails character={save.character} onClose={() => setShowCharacter(false)} onInventory={mapStatus.onInventory} onTree={mapStatus.onTree} />
   const questDialog = questNpc && <QuestDialogue npc={questNpc} character={save.character} busy={saving} conflict={conflict} error={error} notice={notice}
     onAccept={id => changeQuest(id, 'accept')} onTurnIn={id => changeQuest(id, 'turn-in')} onReload={enterMenu} onClose={() => setQuestNpc(null)} />

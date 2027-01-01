@@ -612,7 +612,8 @@ img { height: auto; }
 .map-header { position: relative; z-index: 4; display: flex; align-items: start; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: 2.4% 3%; }
 .map-heading { display: grid; justify-items: start; gap: .28rem; }
 .map-heading .recovery-meters { min-width: 12.9rem; background: var(--grain), #ffe5b9; background-blend-mode: multiply; clip-path: var(--cut-paper); }
-.map-actions { position: relative; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.map-controls { position: relative; display: flex; align-items: start; justify-content: end; gap: .6rem; max-width: 100%; margin-inline-start: auto; }
+.map-actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .map-actions .character-badge { background-color: #f3d39e; }
 .map-notice { color: var(--ink); background: var(--grain), #ffe5b9; background-blend-mode: multiply; border: 1px solid #9e7756; border-radius: .45rem .25rem .36rem .31rem; padding: .42rem .6rem; font-weight: bold; }
 .map-notice { position: absolute; bottom: 2%; left: 3%; display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .88rem; }
@@ -666,6 +667,34 @@ img { height: auto; }
 .game-dialog::backdrop { background: #30231686; }
 .game-dialog-heading { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
 .game-dialog > p { margin-top: .5rem; color: var(--ink-soft); }
+.guild-mail {
+  position: relative; flex: none; display: grid; place-items: center; inline-size: 2.8rem; block-size: 2.8rem;
+  border: 1px solid #906540; border-radius: 50%; color: var(--ink);
+  background: var(--grain), #ebc78f; background-blend-mode: multiply; box-shadow: 0 .15rem #896343, inset 0 0 0 2px #fff0ca;
+}
+.guild-mail[data-unread="true"] { border-color: #875421; background-color: #ffdb93; }
+.guild-mail[data-unread="true"]::after {
+  content: ''; position: absolute; top: -.12rem; right: -.1rem; width: .73rem; height: .73rem;
+  border: 2px solid #ffeac2; border-radius: 50%; background: #943c2a; box-shadow: 0 .08rem .12rem #452c2266;
+}
+.guild-mail:not(:disabled):hover { filter: brightness(1.09); }
+.guild-envelope {
+  position: relative; width: 1.57rem; height: 1.14rem; transform: rotate(-10deg);
+  background: #fbe1ae; border: 1px solid #805132; border-radius: .12rem; box-shadow: 0 .1rem #ad7b49;
+}
+.guild-envelope::before, .guild-envelope::after {
+  content: ''; position: absolute; inset: 0 0 15%; clip-path: polygon(0 0, 100% 0, 50% 100%);
+  background: #a16e45;
+}
+.guild-envelope::after { inset: 0 1px 23%; background: #fff0c9; }
+.guild-envelope-seal {
+  position: absolute; z-index: 1; left: 50%; top: 64%; transform: translate(-50%, -50%);
+  width: .47rem; height: .47rem; border-radius: 47% 52% 44% 48%; border: 1px solid #753528; background: #b04a36;
+}
+.guild-letter { width: min(32rem, calc(100vw - 1.5rem)); background-color: #ffe6b3; }
+.guild-letter-copy { padding: clamp(.5rem, 2vw, 1rem) .32rem .35rem; font-size: clamp(1rem, 2.2vw, 1.15rem); }
+.guild-letter-copy p { margin-block-start: .65rem; }
+.guild-letter-signature strong { color: #703b2a; font-size: 1.15em; font-style: italic; }
 .quest-dialog-status { padding-top: .55rem; color: var(--ink-soft); font-weight: bold; }
 .quest-dialog-status[role=alert] { color: #772c20; }
 .quest-board, .tracked-quests, .battle-quest-progress { list-style: none; padding: 0; margin: .7rem 0 0; }
@@ -681,7 +710,7 @@ img { height: auto; }
 .tracked-quests h3 { margin-bottom: .2rem; }
 .quest-abandon { border: 0; background: none; color: var(--ink-soft); text-decoration: underline; padding: .2rem 0; }
 .quest-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: .32rem; margin-top: .35rem; }
-.battle-quest-tools { position: relative; z-index: 6; display: flex; justify-content: end; padding: .35rem .75rem; }
+.battle-quest-tools { position: relative; z-index: 6; display: flex; align-items: center; justify-content: end; gap: .6rem; padding: .35rem .75rem; }
 .battle-quest-tools .quest-tracker { right: .75rem; }
 .battle-quest-progress { display: grid; gap: .2rem; font-size: .88rem; font-weight: bold; }
 .character-dialog-body { display: grid; grid-template-columns: minmax(6rem, .75fr) minmax(0, 1.35fr); gap: .8rem; margin-top: .65rem; }

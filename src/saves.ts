@@ -1,12 +1,12 @@
 import { armorIds, armors, faces, hairstyles, hairColors, skinColors, LEVEL_CAP, materialIds, potionIds, qualities, skills, STARTING_COINS, startingArmor, startingArmorUpgrades, startingMaterials, startingPotions, startingUpgrades, startingWeapons, stats, weaponIds, weapons, xpForLevel, type Character } from './game'
 import { isDungeon, isTown, mapIds, maps, type MapId } from './world-data'
 import { fitsMold, forgeMaterialIds, forgeMaterials, moldFor, moldIds, type ForgeMaterial } from './forge-data'
-import { questFor, questIds, type QuestId, type QuestJournal } from './quests'
+import { guildQuestIds, questFor, questIds, type QuestId, type QuestJournal } from './quests'
 
 const databaseName = 'deedborn-game'
 const savesStore = 'saves'
 const slot = 'current'
-const schemaVersion = 9
+const schemaVersion = 10
 
 export interface SaveRecord {
   schemaVersion: typeof schemaVersion
@@ -16,7 +16,7 @@ export interface SaveRecord {
 }
 
 type ForgingState = Pick<Character, 'forgeMaterials' | 'forgedGear' | 'forgedWeapon' | 'forgedArmor' | 'nextForgeId'>
-type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores' | 'quests'> & {
+type OldCharacter = Omit<Character, keyof ForgingState | 'checkpoint' | 'mapId' | 'lastTown' | 'materials' | 'armorUpgrades' | 'dungeons' | 'spareWeapons' | 'spareArmor' | 'stores' | 'quests' | 'guildLettersRead'> & {
   checkpoint: Character['checkpoint'] | 'camp'
   scrap: number
 }
@@ -39,6 +39,7 @@ function migrate(stored: OldCharacter, version: number): Character {
     spareArmor: {},
     stores: {},
     quests: {},
+    guildLettersRead: [],
     armor: version === 1 ? 'jerkin' : stored.armor,
     ownedWeapons: version < 3 ? [...startingWeapons] : stored.ownedWeapons,
     ownedArmor: version < 4 ? [...startingArmor] : stored.ownedArmor,
@@ -86,6 +87,7 @@ function validateSave(value: unknown): SaveRecord | null {
   let character: Character | undefined
   if (save?.character && integerBetween(save.schemaVersion, 1, schemaVersion)) {
     if (save.schemaVersion === schemaVersion) character = save.character as Character
+    else if (save.schemaVersion === 9) character = save.character as Character
     else if (save.schemaVersion === 8) character = { ...save.character as Character, quests: {} }
     else if (save.schemaVersion === 7) {
       const stored = save.character as Character
@@ -94,6 +96,7 @@ function validateSave(value: unknown): SaveRecord | null {
     }
     else if (save.schemaVersion === 6) character = addGearRanks(save.character as Character)
     else character = migrate(save.character as OldCharacter, save.schemaVersion)
+    if (save.schemaVersion < 10) character = { ...character, guildLettersRead: [] }
   }
   const avatar = character?.avatar
   const max = Number.MAX_SAFE_INTEGER
@@ -126,6 +129,8 @@ function validateSave(value: unknown): SaveRecord | null {
     || !materialIds.every(id => integerBetween(character.materials?.[id], 0, max))
     || !validForging(character)
     || !validQuests(character.quests)
+    || !Array.isArray(character.guildLettersRead) || new Set(character.guildLettersRead).size !== character.guildLettersRead.length
+    || !character.guildLettersRead.every(id => guildQuestIds.includes(id))
     || !integerBetween(character.victories, 0, max) || !integerBetween(character.coins, 0, max)
     || !potionIds.every(id => integerBetween(character.potions?.[id], 0, max))
     || !integerBetween(character.vitals?.at, 0, max) || !Number.isFinite(character.vitals.health) || character.vitals.health < 1

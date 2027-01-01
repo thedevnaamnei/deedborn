@@ -46,7 +46,7 @@ flowchart TD
 | Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
 | General Store | Buy potions, gear, and materials from rotating stock. Sell unwanted items for coins. Show the current stock, carried quantity, price, and time until the next shipment. |
 | Blacksmith | Choose a local mold and Forging Materials, inspect the quality and breakage odds, then forge a new piece of equipment. |
-| Quests | Speak to a town mayor by clicking their standee, or visit Elowen in the Guild Hall. Pick up hunts, collection jobs, and supply requests at your level or below, and follow them in the upper-right quest tracker. [Quest rules](quests.md) |
+| Quests | Speak to a mayor or visit Elowen in the Guild Hall. Pick up hunts, collection jobs, and supply requests at your level or below. An envelope by the map controls opens Elowen’s letter when guild work is available. [Quest rules](quests.md) |
 | Character details | Click the name and level in the map controls for XP, health, mana, combat stats, equipment, coins, and unspent skill points. |
 | Skill Tree | Drag and zoom an inked atlas with 200 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
@@ -163,7 +163,7 @@ Future towns can step through 26.66% and 30%, with a hard cap of 30%. Normal-mat
 
 ## Browser saves
 
-Keep one IndexedDB slot. Schema 9 adds active quest progress and completed objectives. Schema 8 saves open with their previous progress intact and start with an empty quest journal. Older saves retain the progress that their schema recorded.
+Keep one IndexedDB slot. Schema 10 saves which guild letters the player has read. Schema 9 saves carry over their active and completed quests, and unread mail is calculated from currently available guild assignments. Schema 8 saves start with an empty quest journal. Older saves retain the progress that their schema recorded.
 
 Save resource changes after each resolved turn. A reload during combat resumes the map with the player’s last committed resources. Selecting the encounter again starts a new fight. **Save and Exit** waits for storage to finish, and replacing an occupied slot requires confirmation.
 

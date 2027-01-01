@@ -27,3 +27,9 @@ Each town has a mayor who offers quests for its nearby fields and dungeons. Clic
 Open **Quests** in the upper-right map controls to see accepted objectives, their progress, and the return NPC for each ready quest. The tracker is available in battle while a quest is active. Clicking the character name and level on a map opens the character sheet with XP, health, mana, combat stats, equipped gear, coins, and unspent skill points.
 
 The mayor standees sit alongside town services on large maps. Compact views arrange the clickable standee, services, and travel links in the page flow so every destination remains reachable.
+
+## Letters from the Guild
+
+When Elowen has an assignment the player can accept, a sealed envelope appears on the right side of the map controls. A new assignment adds an unread mark. The envelope also appears on a saved victory screen if the guild has work available, including work unlocked by a level gained from that fight.
+
+Open the envelope to read Elowen’s invitation to the Guild Hall in Ashford. The mark clears after reading and stays cleared after reloading. The letter remains accessible while there is still guild work to accept. Players accept quests in the Guild Hall, and the envelope disappears after all eligible guild assignments have been taken.

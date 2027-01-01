@@ -139,6 +139,7 @@ export type QuestId = keyof typeof quests
 export interface QuestProgress { count: number; completed: boolean }
 export type QuestJournal = Partial<Record<QuestId, QuestProgress>>
 export const questIds = Object.keys(quests) as QuestId[]
+export const guildQuestIds = questIds.filter(id => quests[id].giver === 'guildmaster')
 
 export function activeQuestIds(character: Character) {
   return questIds.filter(id => character.level >= quests[id].level && character.quests[id] && !character.quests[id]?.completed)
@@ -190,10 +191,20 @@ export function canAcceptQuest(character: Character, id: QuestId) {
   return character.level >= quest.level && (!progress || (progress.completed && quest.repeatable === true))
 }
 
+export function availableGuildQuests(character: Character) {
+  return guildQuestIds.filter(id => canAcceptQuest(character, id))
+}
+
+export function readGuildLetters(character: Character) {
+  const unread = availableGuildQuests(character).filter(id => !character.guildLettersRead.includes(id))
+  return unread.length ? { ...character, guildLettersRead: [...character.guildLettersRead, ...unread] } : character
+}
+
 export function acceptQuest(character: Character, npc: QuestNpc, id: QuestId): Character {
   const quest = questFor(id)
   if (quest.giver !== npc || character.mapId !== npcTown(npc) || !canAcceptQuest(character, id)) return character
-  return { ...character, quests: { ...character.quests, [id]: { count: 0, completed: false } } }
+  const guildLettersRead = npc === 'guildmaster' && !character.guildLettersRead.includes(id) ? [...character.guildLettersRead, id] : character.guildLettersRead
+  return { ...character, guildLettersRead, quests: { ...character.quests, [id]: { count: 0, completed: false } } }
 }
 
 export function abandonQuest(character: Character, id: QuestId): Character {

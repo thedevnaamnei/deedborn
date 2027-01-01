@@ -9,13 +9,41 @@ function PaperDialog({ title, className, children, onClose }: { title: string; c
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   useEffect(() => { dialog.current?.showModal() }, [])
-  return <dialog ref={dialog} className={`paper game-dialog ${className}`} aria-labelledby={heading} onCancel={event => { event.preventDefault(); onClose() }}>
+  function close() {
+    dialog.current?.close()
+    onClose()
+  }
+  return <dialog ref={dialog} className={`paper game-dialog ${className}`} aria-labelledby={heading} onCancel={event => { event.preventDefault(); close() }}>
     <header className="game-dialog-heading">
       <h2 id={heading}>{title}</h2>
-      <button className="button quiet small" onClick={onClose} autoFocus>Close</button>
+      <button className="button quiet small" onClick={close} autoFocus>Close</button>
     </header>
     {children}
   </dialog>
+}
+
+export function GuildMail({ character, quests, disabled, onRead }: {
+  character: Character; quests: readonly QuestId[]; disabled: boolean; onRead: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const envelope = useRef<HTMLButtonElement>(null)
+  const unread = quests.some(id => !character.guildLettersRead.includes(id))
+  const label = `${unread ? 'New letter' : 'Letter'} from Guildmaster Elowen`
+  return <>
+    <button ref={envelope} className="guild-mail" data-unread={unread} aria-label={label} title={label} aria-haspopup="dialog" disabled={disabled} onClick={() => {
+      setOpen(true)
+      if (unread) onRead()
+    }}>
+      <span className="guild-envelope" aria-hidden="true"><span className="guild-envelope-seal" /></span>
+    </button>
+    {open && <PaperDialog title="Letter from the Guild" className="guild-letter" onClose={() => { setOpen(false); envelope.current?.focus() }}>
+      <div className="guild-letter-copy">
+        <p>Well met, {character.name},</p>
+        <p>{quests.length === 1 ? 'A new commission has come to my desk.' : 'Several new commissions have come to my desk.'} Come to the Guild Hall in Ashford and ask for me. I shall give you the particulars there.</p>
+        <p className="guild-letter-signature">By my hand,<br /><strong>Elowen</strong><br />Guildmaster of Ashford</p>
+      </div>
+    </PaperDialog>}
+  </>
 }
 
 function recipientLabel(npc: QuestNpc) {

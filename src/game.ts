@@ -482,11 +482,12 @@ export interface Character {
   cleared: EncounterId[]
   checkpoint: Checkpoint
   quests: QuestJournal
+  guildLettersRead: QuestId[]
 }
 
 export function createCharacter(name: string, avatar: Avatar): Character {
   return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, armorUpgrades: { ...startingArmorUpgrades }, materials: { ...startingMaterials }, mapId: 'ashford', lastTown: 'ashford', dungeons: {}, victories: 0, cleared: [], checkpoint: 'guild',
-    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {}, quests: {},
+    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {}, quests: {}, guildLettersRead: [],
     forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1,
     vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
