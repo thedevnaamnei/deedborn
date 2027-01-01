@@ -24,6 +24,9 @@ export const forgeMaterials = {
   spiritThread: { name: 'Spirit Thread', family: 'special', rarity: 0, stats: { mana: 5 } },
   windglass: { name: 'Windglass', family: 'special', rarity: 0, stats: { critChance: 7 } },
   emberPearl: { name: 'Ember Pearl', family: 'special', rarity: 0, stats: { health: 8 } },
+  lockBronze: { name: 'Lockkeeper’s Bronze', family: 'special', rarity: 0, stats: { armor: 8 } },
+  moorAsh: { name: 'Grave Ash', family: 'special', rarity: 0, stats: { health: 16 } },
+  beaconLens: { name: 'Beacon Lens', family: 'special', rarity: 0, stats: { critChance: 11 } },
 } as const satisfies Record<string, MaterialDefinition>
 
 export type ForgeMaterial = keyof typeof forgeMaterials
@@ -66,6 +69,25 @@ export const molds = {
   desertTome: { town: 'sunward', level: 45, name: 'Desert Codex', kind: 'weapon', weapon: 'sunwardTome', families: [['fiber'], ['wood', 'metal']], stats: { power: 64, mana: 17 } },
   sunPlate: { town: 'sunward', level: 47, name: 'Sunstone Plate', kind: 'armor', families: [['metal'], ['wood', 'fiber']], stats: { health: 44, armor: 18 } },
   citadelShield: { town: 'sunward', level: 50, name: 'Citadel Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 72, armor: 7 } },
+  fordPike: { town: 'fordwatch', level: 51, name: 'Ford Pike', kind: 'weapon', weapon: 'fordSpear', families: [['metal'], ['wood', 'fiber']], stats: { power: 84, critChance: 6 } },
+  riverBow: { town: 'fordwatch', level: 55, name: 'River Bow', kind: 'weapon', weapon: 'fordBow', families: [['wood'], ['fiber', 'metal']], stats: { power: 92, critChance: 10 } },
+  lockStaff: { town: 'fordwatch', level: 59, name: 'Lock Staff', kind: 'weapon', weapon: 'fordStaff', families: [['wood'], ['metal', 'fiber']], stats: { power: 96, mana: 17 } },
+  fordRings: { town: 'fordwatch', level: 62, name: 'Floodguard Rings', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 68, armor: 35 } },
+  borderAxe: { town: 'borderhaven', level: 65, name: 'Border Watch Axe', kind: 'weapon', weapon: 'borderAxe', families: [['metal'], ['wood', 'fiber']], stats: { power: 109, critDamage: 20 } },
+  moorCodex: { town: 'borderhaven', level: 70, name: 'Moor Codex', kind: 'weapon', weapon: 'moorTome', families: [['fiber'], ['wood', 'metal']], stats: { power: 118, mana: 23 } },
+  relayShield: { town: 'borderhaven', level: 74, name: 'Relay Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 126, armor: 17 } },
+  borderPlate: { town: 'borderhaven', level: 78, name: 'Border Watch Plate', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 91, armor: 49 } },
+  beaconLongbow: { town: 'lanternhold', level: 79, name: 'Beacon Longbow', kind: 'weapon', weapon: 'lanternBow', families: [['wood'], ['fiber', 'metal']], stats: { power: 132, critChance: 14 } },
+  lanternAxe: { town: 'lanternhold', level: 83, name: 'Lantern Watch Axe', kind: 'weapon', weapon: 'axe', families: [['metal'], ['wood', 'fiber']], stats: { power: 140, critDamage: 30 } },
+  ridgeStaff: { town: 'lanternhold', level: 86, name: 'Ridge Staff', kind: 'weapon', weapon: 'ridgeStaff', families: [['wood'], ['metal', 'fiber']], stats: { power: 145, mana: 25 } },
+  beaconPlate: { town: 'lanternhold', level: 88, name: 'Beacon Plate', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 108, armor: 58 } },
+  lastPike: { town: 'lanternhold', level: 93, name: 'Last Span Pike', kind: 'weapon', weapon: 'causewaySpear', families: [['metal'], ['wood', 'fiber']], stats: { power: 161, critChance: 11 } },
+  gateAxe: { town: 'lanternhold', level: 94, name: 'Gatekeeper’s Axe', kind: 'weapon', weapon: 'axe', families: [['metal'], ['wood', 'fiber']], stats: { power: 165, critDamage: 28 } },
+  lightCodex: { town: 'lanternhold', level: 95, name: 'Book of Beacon Light', kind: 'weapon', weapon: 'keepersTome', families: [['fiber'], ['metal', 'wood']], stats: { power: 165, mana: 30 } },
+  spanBow: { town: 'lanternhold', level: 96, name: 'Longspan Bow', kind: 'weapon', weapon: 'lanternBow', families: [['wood'], ['fiber', 'metal']], stats: { power: 164, critChance: 17 } },
+  causewayShield: { town: 'lanternhold', level: 97, name: 'Causeway Sword & Shield', kind: 'weapon', weapon: 'sword', families: [['metal'], ['wood', 'fiber']], stats: { power: 170, armor: 24 } },
+  furnaceStaff: { town: 'lanternhold', level: 98, name: 'Lens Furnace Staff', kind: 'weapon', weapon: 'ridgeStaff', families: [['wood'], ['metal', 'fiber']], stats: { power: 170, mana: 30 } },
+  crossingPlate: { town: 'lanternhold', level: 99, name: 'Crossing Plate', kind: 'armor', families: [['metal'], ['fiber', 'wood']], stats: { health: 125, armor: 71 } },
 } as const satisfies Record<string, Mold>
 
 export type MoldId = keyof typeof molds
@@ -79,6 +101,9 @@ export const blacksmiths: Record<TownId, { name: string; step: number }> = {
   rimegate: { name: 'Hollis', step: 2 },
   merewatch: { name: 'Cadan', step: 3 },
   sunward: { name: 'Iona', step: 4 },
+  fordwatch: { name: 'Merrin', step: 5 },
+  borderhaven: { name: 'Kest', step: 6 },
+  lanternhold: { name: 'Halden', step: 6 },
 }
 
 export function blacksmithBreakage(town: TownId) {

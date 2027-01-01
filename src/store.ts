@@ -54,6 +54,18 @@ const assortments: Record<TownId, Assortment> = {
     armor: ['sunCoat', 'sunLamellar'],
     materials: ['silver', 'glass', 'core'],
   },
+  fordwatch: {
+    essentials: ['superiorHealth', 'superiorMana'], potions: ['largeHealth', 'largeMana', 'highHealth', 'highMana', 'ironhideTonic', 'battleTonic'],
+    weapons: ['fordSpear', 'fordBow', 'fordStaff'], armor: ['fordMail', 'sunCoat'], materials: ['resin', 'slate', 'silver', 'glass', 'core'],
+  },
+  borderhaven: {
+    essentials: ['superiorHealth', 'superiorMana'], potions: ['highHealth', 'highMana', 'ironhideTonic', 'battleTonic'],
+    weapons: ['borderAxe', 'borderSpear', 'moorTome'], armor: ['borderMail', 'fordMail'], materials: ['slate', 'silver', 'glass', 'core'],
+  },
+  lanternhold: {
+    essentials: ['superiorHealth', 'superiorMana'], potions: ['highHealth', 'highMana', 'ironhideTonic', 'battleTonic'],
+    weapons: ['lanternBow', 'lanternShield', 'ridgeStaff', 'causewaySpear'], armor: ['lanternPlate', 'causewayMail'], materials: ['resin', 'slate', 'silver', 'glass', 'core'],
+  },
 }
 
 const gearPrices = [8, 18, 32, 60, 110, 200]
@@ -139,7 +151,7 @@ export function storeItemDetails(character: Character, item: InventoryItem) {
   }
   const details = lootDetails(item)
   return { name: details.name, icon: details.icon,
-    description: item.kind === 'potion' ? potionDescription(item.id) : `${gearQuality(item).name} · ${'description' in details ? details.description : ''}` }
+    description: item.kind === 'potion' ? potionDescription(item.id) : `${gearQuality(item).name}${'level' in details ? ` · Lv. ${details.level}` : ''} · ${'description' in details ? details.description : ''}` }
 }
 
 export function buyFromStore(character: Character, town: TownId, item: InventoryItem, now = Date.now()): Character {

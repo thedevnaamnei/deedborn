@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import licenseUrl from '../LICENSE.txt?url&no-inline'
 import { AvatarArt } from './AvatarArt'
 import { Battle } from './Battle'
 import { Blacksmith } from './Blacksmith'
@@ -6,15 +7,18 @@ import { GeneralStore } from './GeneralStore'
 import { Creator } from './Creator'
 import { Inventory } from './Inventory'
 import { SkillTree } from './SkillTree'
-import { CharacterDetails, GuildMail, QuestDialogue } from './QuestUi'
+import { CharacterDetails, GuildMail, QuestDialogue, StoryDialogue } from './QuestUi'
 import { FieldMap, GuildScene, TownMap } from './World'
 import { clearing, deedbornLogo, loadGameArt, loadImage, mapArt } from './art'
-import { activeWeapon, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
+import { activeWeapon, advanceStory, carryVitals, claimEncounter, qualities, turnInQuest, type BattleState, type Character, type Checkpoint, type InventoryItem, type LootItem } from './game'
 import { abandonQuest, acceptQuest, availableGuildQuests, questFor, readGuildLetters, type QuestId, type QuestNpc } from './quests'
 import { attemptForge } from './forge'
+import { useInstallPrompt } from './install'
 import { moldFor, type ForgeMaterial, type ForgeMix, type MoldId } from './forge-data'
 import { availableEncounters, isTown, maps, travelToMap, type Encounter, type MapId } from './world-data'
 import { readSave, SaveConflict, writeSave, type SaveRecord } from './saves'
+import { atStoryDestination, currentStory, storyLetter, storySteps } from './story'
+import { AudioToggle, battleMusic, mapMusic, setGameMusic, startGameAudio } from './game-audio'
 
 type Screen = 'title' | 'startup' | 'menu' | 'creator' | 'loading' | 'inventory' | 'tree' | 'hunt' | 'store' | 'smith' | Checkpoint
 type GameLaunch = { kind: 'new'; character: Character; expectedRevision: number | null } | { kind: 'load' }
@@ -43,8 +47,21 @@ export function App() {
   const [confirmNew, setConfirmNew] = useState(false)
   const [questNpc, setQuestNpc] = useState<QuestNpc | null>(null)
   const [showCharacter, setShowCharacter] = useState(false)
+  const [showStory, setShowStory] = useState(false)
+  const [epilogue, setEpilogue] = useState(false)
   const operation = useRef(false)
   const wantsFullscreen = useRef(false)
+  const mapId = save?.character.mapId
+  const lastStoryScene = save?.character.storyStep === storySteps.length - 1
+  const { canInstall, install, installInstructions } = useInstallPrompt()
+
+  useEffect(() => {
+    if (screen === 'hunt' && hunt) setGameMusic(battleMusic(hunt.encounter))
+    else if (screen === 'guild' && (epilogue || (showStory && lastStoryScene))) setGameMusic('charter')
+    else if (showStory) setGameMusic('witness')
+    else if (mapId && (screen === 'field' || screen === 'town' || screen === 'store' || screen === 'smith' || screen === 'inventory' || screen === 'tree')) setGameMusic(mapMusic(mapId))
+    else setGameMusic('hearth')
+  }, [screen, hunt, epilogue, showStory, lastStoryScene, mapId])
 
   useEffect(() => {
     const heading = document.querySelector<HTMLElement>('main h1')
@@ -84,12 +101,15 @@ export function App() {
 
   async function enterMenu() {
     if (operation.current) return
+    startGameAudio()
     leavePlayDisplay()
     operation.current = true
     setError('')
     setConflict(false)
     setQuestNpc(null)
     setShowCharacter(false)
+    setShowStory(false)
+    setEpilogue(false)
     setScreen('startup')
     try {
       const [record] = await Promise.all([readSave(), minimumLoadTime()])
@@ -158,7 +178,9 @@ export function App() {
     operation.current = true
     try {
       const current: Character = { ...save.character, vitals: { health: Math.max(1, state.health), mana: state.mana, at: Date.now() }, potions: state.potions }
-      const character = state.outcome === 'victory' ? claimEncounter(current, hunt.encounter, loot) : state.outcome === 'defeat' ? travelToMap(current, current.lastTown) : current
+      const character = state.outcome === 'victory'
+        ? hunt.encounter.story ? advanceStory(current, 'field', hunt.encounter.id) : claimEncounter(current, hunt.encounter, loot)
+        : state.outcome === 'defeat' ? travelToMap(current, current.lastTown) : current
       setSave(await writeSave(character, save.revision))
       setNotice(character.level > current.level ? `Level ${character.level} reached · Skill points available · Saved` : state.outcome === 'victory' ? 'Encounter reward collected · Saved' : '')
     } finally {
@@ -195,8 +217,28 @@ export function App() {
 
   function openGuildLetter() {
     if (!save || operation.current || conflict) return
-    const next = readGuildLetters(save.character)
+    const read = readGuildLetters(save.character)
+    const next = storyLetter(read) && read.storyLetterRead !== read.storyStep ? { ...read, storyLetterRead: read.storyStep } : read
     if (next !== save.character) void persist(next, notice)
+  }
+
+  async function continueStory() {
+    if (!save || operation.current || conflict || (screen !== 'guild' && screen !== 'town' && screen !== 'field')) return
+    const current = save.character
+    const step = currentStory(current)
+    if (!step || !atStoryDestination(current, step, screen)) return
+    if (step.encounter) {
+      setShowStory(false)
+      setHunt({ character: current, encounter: step.encounter })
+      setScreen('hunt')
+      return
+    }
+    const next = advanceStory(current, screen)
+    const message = currentStory(next) ? `${step.title} completed · Saved` : 'The Road Charter signed · Launch campaign complete · Saved'
+    if (next !== current && await persist(next, message)) {
+      if (!currentStory(next)) setEpilogue(true)
+      setShowStory(false)
+    }
   }
 
   function changeQuest(id: QuestId, action: 'accept' | 'turn-in' | 'abandon') {
@@ -225,7 +267,17 @@ export function App() {
       <p className="title-copy">A turn-based medieval RPG</p>
       <button className="button primary title-enter" onClick={enterMenu}>Enter <span aria-hidden="true">›</span></button>
     </section>
-    <footer className="title-footer"><span>Playable demo</span><a href="https://github.com/thedevnaamnei/deedborn/blob/main/docs/first-demo.md">Demo plan ↗</a></footer>
+    <footer className="title-footer">
+      <nav className="title-downloads" aria-label="Deedborn downloads">
+        <a className="title-download" href={`${import.meta.env.BASE_URL}downloads/deedborn-wallpapers.zip`} download="Deedborn Wallpapers.zip">Download Artwork <span aria-hidden="true">↓</span></a>
+        <a className="title-download" href={`${import.meta.env.BASE_URL}downloads/deedborn-soundtrack.zip`} download="Deedborn Original Soundtrack.zip">Download Music <span aria-hidden="true">↓</span></a>
+      </nav>
+      <small className="title-release">
+        <span>Version 1.0.0</span>
+        <span aria-hidden="true">·</span>
+        <a href={licenseUrl} target="_blank" rel="noopener">© 2027 Sayantan Bakshi</a>
+      </small>
+    </footer>
   </main>
 
   if (screen === 'startup') return <Loading title="Opening Deedborn" status="Checking local saves…" error={error} onRetry={enterMenu} onBack={() => setScreen('title')} />
@@ -247,7 +299,10 @@ export function App() {
           void launchGame({ kind: 'load' })
         }}>Load Game <span aria-hidden="true">›</span></button>
         <p className="save-summary">{save ? `${save.character.name} · Level ${save.character.level} · ${save.character.checkpoint === 'guild' ? 'Ashford Guild Hall' : maps[save.character.mapId].name}` : 'No saved game'}</p>
+        {canInstall && <button className="button quiet menu-install" onClick={() => void install()}>Install Deedborn</button>}
+        {installInstructions && <p className="menu-install-help" role="status">{installInstructions}</p>}
         <button className="button menu-exit" onClick={() => setScreen('title')}>Exit</button>
+        <div className="menu-audio"><AudioToggle /></div>
       </div>
     </section>
     {confirmNew && <ReplaceDialog onCancel={() => { setConfirmNew(false); leavePlayDisplay() }} onConfirm={() => { setConfirmNew(false); setScreen('creator') }} />}
@@ -256,22 +311,33 @@ export function App() {
   if (screen === 'creator') return <Creator onBack={showMainMenu} onCreate={character => launchGame({ kind: 'new', character, expectedRevision: save?.revision ?? null })} />
 
   const guildQuests = save ? availableGuildQuests(save.character) : []
-  const guildMail = save && guildQuests.length > 0
-    ? <GuildMail character={save.character} quests={guildQuests} disabled={saving || conflict} onRead={openGuildLetter} /> : null
+  const storyMail = save ? storyLetter(save.character) : undefined
+  const guildMail = save && (guildQuests.length > 0 || storyMail)
+    ? <GuildMail character={save.character} quests={guildQuests} story={storyMail} disabled={saving || conflict} onRead={openGuildLetter} /> : null
 
   if (screen === 'hunt' && hunt) return <Battle character={hunt.character} savedCharacter={save?.character ?? hunt.character} encounter={hunt.encounter} onSave={saveBattle}
     onLeave={() => { setScreen(save?.character.checkpoint ?? 'field'); setHunt(null) }} onInventory={openInventory} onReload={enterMenu} guildMail={guildMail} />
 
   if (!save) return null
+  const step = currentStory(save.character)
+  const showMarker = step && (screen === 'guild' || screen === 'town' || screen === 'field') && atStoryDestination(save.character, step, screen)
+  const storyMarker = showMarker ? <button className="button gold story-marker" disabled={saving || conflict} aria-haspopup="dialog" onClick={() => { setError(''); setShowStory(true) }}>
+    <span aria-hidden="true">✦</span><span><small>Main story</small><strong>{step.title}</strong></span></button> : null
+  const storyDialog = showStory && step && <StoryDialogue step={step} error={error} busy={saving} conflict={conflict} onAdvance={continueStory} onClose={() => setShowStory(false)} onReload={enterMenu} />
   const mapStatus = { character: save.character, busy: saving, notice, error, conflict, onReload: enterMenu, onInventory: () => openInventory(), onTree: () => openTree(save.character.checkpoint), onSaveAndExit: () => persist(save.character, 'Progress saved', 'menu'),
-    onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon'), guildMail }
+    onCharacter: () => setShowCharacter(true), onAbandonQuest: (id: QuestId) => changeQuest(id, 'abandon'), guildMail, storyMarker }
   const sheet = showCharacter && <CharacterDetails character={save.character} onClose={() => setShowCharacter(false)} onInventory={mapStatus.onInventory} onTree={mapStatus.onTree} />
   const questDialog = questNpc && <QuestDialogue npc={questNpc} character={save.character} busy={saving} conflict={conflict} error={error} notice={notice}
     onAccept={id => changeQuest(id, 'accept')} onTurnIn={id => changeQuest(id, 'turn-in')} onReload={enterMenu} onClose={() => setQuestNpc(null)} />
 
   if (screen === 'guild') return <>
-    <GuildScene {...mapStatus} onQuests={() => openQuests('guildmaster')} onFinish={() => save.character.checkpoint === 'guild' ? travel('ashford') : setScreen('town')} />
+    <GuildScene {...mapStatus} onQuests={() => openQuests('guildmaster')} onFinish={() => {
+      setEpilogue(false)
+      if (save.character.checkpoint === 'guild') travel('ashford')
+      else setScreen('town')
+    }} />
     {questDialog}
+    {storyDialog}
   </>
 
   if (screen === 'town') return <>
@@ -279,6 +345,7 @@ export function App() {
       onBlacksmith={() => { setNotice(''); setLastForged(null); setScreen('smith') }} />
     {sheet}
     {questDialog}
+    {storyDialog}
   </>
 
   if (screen === 'smith' && isTown(save.character.mapId)) return <Blacksmith character={save.character} town={save.character.mapId} busy={saving} notice={notice} error={error}
@@ -296,6 +363,7 @@ export function App() {
       setScreen('hunt')
     }} />
     {sheet}
+    {storyDialog}
   </>
 
   if (screen === 'inventory') return <Inventory character={save.character} initialItem={inventoryItem} busy={saving} notice={notice} error={error} conflict={conflict}

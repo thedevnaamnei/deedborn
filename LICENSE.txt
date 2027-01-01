@@ -1,0 +1,35 @@
+Deedborn License
+
+Copyright (c) 2027 Sayantan Bakshi. All rights reserved.
+
+Scope
+
+These terms apply to the Deedborn materials for which Sayantan Bakshi
+holds rights, including source code, game data, story, documentation,
+artwork, screenshots, logos, wallpapers, soundtrack, and sound effects.
+
+Permissions
+
+You may read and study the publicly available source code for learning.
+You may apply general ideas and techniques in your own independently
+written code.
+
+You may play the official game, including the incidental browser copies
+needed to load and run it. For personal, noncommercial use, you may
+download and keep the official wallpapers for use as device backgrounds
+and the official soundtrack for private listening.
+
+Reserved rights
+
+Except as expressly permitted above, you need prior written permission
+from Sayantan Bakshi to copy, modify, adapt, redistribute, sell, rehost,
+or reuse any Deedborn material or portion of it. This includes reusing
+code, artwork, music, or other assets in another project, even a personal,
+educational, or noncommercial one.
+
+Applicable law and third-party terms
+
+These terms do not restrict rights that applicable law provides or that
+GitHub's Terms of Service grant for public repositories, including
+forking within GitHub. Third-party materials and dependencies remain
+subject to their own licenses.

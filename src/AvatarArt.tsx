@@ -27,7 +27,7 @@ const hairShapes = [
   'M64 63 L63 45 L77 37 L80 26 L102 29 L114 19 L127 25 L142 24 L153 37 L148 45 L130 47 L117 53 L95 51 L82 58 L76 80 L70 83Z',
 ]
 
-function shape(ctx: CanvasRenderingContext2D, data: string, color: string, border = false) {
+function shape(ctx: CanvasRenderingContext2D, data: string, color: string, border = false, inkWidth = 2.5) {
   const path = new Path2D(data)
   ctx.lineJoin = border ? 'bevel' : 'round'
   ctx.lineCap = 'round'
@@ -48,7 +48,7 @@ function shape(ctx: CanvasRenderingContext2D, data: string, color: string, borde
     ctx.restore()
   }
   ctx.strokeStyle = ink
-  ctx.lineWidth = border ? 3.8 : 2.5
+  ctx.lineWidth = border ? 3.8 : inkWidth
   ctx.stroke(path)
 }
 
@@ -69,8 +69,8 @@ function dot(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number
 function drawHead(ctx: CanvasRenderingContext2D, avatar: Avatar, border: boolean) {
   const hair = hairColors[avatar.hairColor]
   const skin = skinColors[avatar.skin]
-  shape(ctx, heads[avatar.face % heads.length], skin, border)
-  shape(ctx, hairShapes[avatar.hair], hair, border)
+  shape(ctx, heads[avatar.face % heads.length], skin, border, 4)
+  shape(ctx, hairShapes[avatar.hair], hair, border, 4)
   if (avatar.hair === 1 || avatar.hair === 9) {
     line(ctx, 'M73 61 l10 -6 M72 69 l9 -6', '#755845', 2)
   } else {
@@ -79,7 +79,7 @@ function drawHead(ctx: CanvasRenderingContext2D, avatar: Avatar, border: boolean
   shape(ctx, 'M79 70 Q85 63 92 70 Q95 80 87 87 Q79 86 79 78Z', skin)
   line(ctx, 'M84 75 Q87 73 89 78', '#a45f47', 1.5)
   const eye = avatar.face === 3 ? 69 : 67
-  line(ctx, `M115 ${eye - 7} Q123 ${eye - 10 - (avatar.face === 8 ? 5 : 0)} 134 ${eye - 6}`, ink, avatar.face === 8 ? 5 : 3)
+  line(ctx, `M115 ${eye - 7} Q123 ${eye - 10 - (avatar.face === 8 ? 5 : 0)} 134 ${eye - 6}`, ink, avatar.face === 8 ? 5 : avatar.body === 'female' ? 2.7 : 3.5)
   dot(ctx, 128, eye + 2, avatar.face === 3 ? 3.2 : 2.65, ink)
   line(ctx, 'M143 83 Q139 85 137 83', '#9b5a42', 1.65)
   if (avatar.face === 7) {
@@ -96,49 +96,100 @@ function drawHead(ctx: CanvasRenderingContext2D, avatar: Avatar, border: boolean
   }
 }
 
-function paintedGrip(ctx: CanvasRenderingContext2D, path: string) {
-  line(ctx, path, paper, 13)
+function paintedGrip(ctx: CanvasRenderingContext2D, path: string, border: boolean) {
+  if (border) line(ctx, path, paper, 13)
   line(ctx, path, ink, 8)
   line(ctx, path, '#9e6538', 4)
 }
 
-function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: WeaponStyle) {
+function drawHeldItem(ctx: CanvasRenderingContext2D, weapon: WeaponStyle, border: boolean) {
   switch (weapon) {
     case 'club':
-      paintedGrip(ctx, 'M174 185 L201 148 M209 133 L218 108')
-      shape(ctx, 'M199 123 L199 105 L212 75 Q224 65 237 75 L237 94 L221 122 L211 131Z', '#9c5936', true)
+      paintedGrip(ctx, 'M174 185 L201 148 M209 133 L218 108', border)
+      shape(ctx, 'M199 123 L199 105 L212 75 Q224 65 237 75 L237 94 L221 122 L211 131Z', '#9c5936', border)
       shape(ctx, 'M209 83 Q216 67 233 73 L237 81 L231 91 L224 86 L217 93 L208 91Z', '#7d883d')
       line(ctx, 'M212 114 L221 98 M216 118 L228 98', '#c0854b', 2)
       break
     case 'maul':
-      paintedGrip(ctx, 'M169 193 L201 148 M210 132 L217 107')
-      shape(ctx, 'M194 109 L192 90 L205 74 L227 76 L238 90 L232 113 L214 122Z', '#817b68', true)
+      paintedGrip(ctx, 'M169 193 L201 148 M210 132 L217 107', border)
+      shape(ctx, 'M194 109 L192 90 L205 74 L227 76 L238 90 L232 113 L214 122Z', '#817b68', border)
       shape(ctx, 'M199 83 L208 77 L214 82 L206 113 L199 108Z', '#ad855b')
       line(ctx, 'M219 85 L228 92 L222 104', '#aea58a', 2.3)
       break
     case 'axe':
-      paintedGrip(ctx, 'M169 190 L202 150 M212 133 L229 113')
-      shape(ctx, 'M200 112 L216 86 L237 87 L233 113 L219 123 L213 118Z', '#b9b6aa', true)
+      paintedGrip(ctx, 'M169 190 L202 150 M212 133 L229 113', border)
+      shape(ctx, 'M200 112 L216 86 L237 87 L233 113 L219 123 L213 118Z', '#b9b6aa', border)
       line(ctx, 'M219 94 L230 92 L226 106', '#f1e3bb', 2.5)
       break
     case 'bow':
-      paintedGrip(ctx, 'M192 86 Q231 92 228 141 Q230 179 196 191')
+      paintedGrip(ctx, 'M192 86 Q231 92 228 141 Q230 179 196 191', border)
       line(ctx, 'M192 87 L184 145 L196 191', '#58402c', 2)
-      line(ctx, 'M178 145 L233 140', paper, 6)
+      if (border) line(ctx, 'M178 145 L233 140', paper, 6)
       line(ctx, 'M178 145 L233 140', '#533924', 2)
       shape(ctx, 'M235 140 L224 135 L225 145Z', '#c6c2b1')
       break
     case 'staff':
-      paintedGrip(ctx, 'M182 209 L202 153 M207 133 L217 92')
-      shape(ctx, 'M207 91 L210 71 L224 64 L231 86 L218 96Z', '#827baf', true)
+      paintedGrip(ctx, 'M182 209 L202 153 M207 133 L217 92', border)
+      shape(ctx, 'M207 91 L210 71 L224 64 L231 86 L218 96Z', '#827baf', border)
       shape(ctx, 'M215 73 L224 66 L225 84 L219 90Z', '#bab0d1')
       break
     case 'tome':
-      shape(ctx, 'M178 119 L202 123 L211 112 L236 111 L233 149 L211 157 L202 162 L176 153Z', '#97624a', true)
+      shape(ctx, 'M178 119 L202 123 L211 112 L236 111 L233 149 L211 157 L202 162 L176 153Z', '#97624a', border)
       shape(ctx, 'M181 115 L205 121 L213 110 L232 108 L230 143 L210 152 L205 155 L179 150Z', '#edd4a0')
       line(ctx, 'M205 121 L205 151 M184 127 L199 131 M184 135 L196 139 M213 122 L226 116 M212 132 L224 127', '#936e4c', 1.9)
       break
   }
+}
+
+// The paper matte sits behind the body. The inked head and held item can then overlap the artwork without a second rim.
+function drawAvatar(ctx: CanvasRenderingContext2D, avatar: Avatar, style: WeaponStyle, body: HTMLImageElement | null) {
+  const stance = style === 'sword' ? 'sword' : style === 'spear' ? 'spear' : 'held'
+  const bodyRect = stance === 'sword' ? [-10, 43, 267, 185] as const
+    : stance === 'spear' ? [-17, 41, 275, 186] as const : [-12, 43, 258, 186] as const
+  const [x, y, width, height] = bodyRect
+  const drawBody = () => { if (body) ctx.drawImage(body, x, y, width, height) }
+  const drawPortrait = (matte: boolean) => {
+    ctx.save()
+    ctx.translate(12, (stance === 'spear' ? 5 : 0) + (avatar.hair === 5 ? 5 : 0))
+    ctx.scale(1.04, .84)
+    if (matte) {
+      for (const contour of [heads[avatar.face % heads.length], hairShapes[avatar.hair]]) {
+        const path = new Path2D(contour)
+        ctx.lineJoin = 'bevel'
+        ctx.lineWidth = 15
+        ctx.strokeStyle = paper
+        ctx.fillStyle = paper
+        ctx.stroke(path)
+        ctx.fill(path)
+      }
+    } else drawHead(ctx, avatar, false)
+    ctx.restore()
+  }
+  const drawItem = (matte: boolean) => {
+    if (stance !== 'held' || !body) return
+    ctx.save()
+    ctx.translate(-6, -10)
+    drawHeldItem(ctx, style, matte)
+    ctx.restore()
+  }
+
+  drawPortrait(true)
+  drawItem(true)
+  drawBody()
+  drawPortrait(false)
+  drawItem(false)
+  ctx.save()
+  if (stance === 'sword') {
+    ctx.clip(new Path2D('M170 76 Q181 63 195 67 L240 62 L240 220 L160 220 L160 102 Q163 91 170 76Z'))
+  } else if (stance === 'held') {
+    ctx.beginPath()
+    ctx.ellipse(204, 125, 12, 11, 0, 0, Math.PI * 2)
+    ctx.clip()
+  } else {
+    ctx.clip(new Path2D('M139 104 L179 99 L226 64 L240 65 L240 220 L139 220Z'))
+  }
+  drawBody()
+  ctx.restore()
 }
 
 function usesReference(avatar: Avatar, weapon: Weapon) {
@@ -169,27 +220,18 @@ export function AvatarArt({ avatar, weapon = 'sword', thumbnail = false, classNa
       if (thumbnail) {
         ctx.scale(.88, .88)
         ctx.translate(-44, 1)
+        drawHead(ctx, avatar, true)
       } else {
         ctx.scale(2, 2)
-        if (bodyArt) {
-          const narrow = avatar.body === 'female' ? 10 : 0
-          if (style === 'sword') ctx.drawImage(bodyArt, narrow / 2, 73, 242 - narrow, 169)
-          else if (style === 'spear') ctx.drawImage(bodyArt, -10 + narrow / 2, 66, 260 - narrow, 178)
-          else {
-            ctx.drawImage(bodyArt, -6 + narrow / 2, 66, 251 - narrow, 180)
-            drawHeldItem(ctx, style)
-          }
-        }
-        ctx.translate(style === 'sword' ? 15 : 14, style === 'spear' ? 11 : 3)
+        drawAvatar(ctx, avatar, style, bodyArt ?? null)
       }
-      drawHead(ctx, avatar, true)
       ctx.restore()
     }
-    draw()
-    Promise.all([body, loadImage(grain)]).then(([bodyArt, texture]) => draw(bodyArt, texture)).catch(() => draw())
+    if (thumbnail) draw()
+    Promise.all([body, loadImage(grain).catch(() => undefined)]).then(([bodyArt, texture]) => draw(bodyArt, texture)).catch(() => draw())
     return () => { current = false }
   }, [avatar, thumbnail, useReference, weapon])
 
   if (useReference) return <img src={hero} width={1312} height={1199} className={className} alt="" />
-  return <canvas ref={canvas} width={thumbnail ? 106 : 480} height={thumbnail ? 113 : 480} className={className} aria-hidden="true" />
+  return <canvas ref={canvas} width={thumbnail ? 106 : 480} height={thumbnail ? 113 : 440} className={className} aria-hidden="true" />
 }

@@ -55,6 +55,26 @@ import mayorRimegate from '../assets/mayor-rimegate.webp'
 import mayorMerewatch from '../assets/mayor-merewatch.webp'
 import mayorSunward from '../assets/mayor-sunward.webp'
 import deedbornLogo from '../assets/deedborn-logo.webp'
+import fordwatch from '../assets/fordwatch.webp'
+import borderhaven from '../assets/borderhaven.webp'
+import lanternhold from '../assets/lanternhold.webp'
+import causeway from '../assets/causeway.webp'
+import lockSentry from '../assets/lock-sentry.webp'
+import moorRevenant from '../assets/moor-revenant.webp'
+import beaconGuard from '../assets/beacon-construct.webp'
+import vale from '../assets/vale.webp'
+import mayorFord from '../assets/mayor-ford.webp'
+import mayorBorder from '../assets/mayor-border.webp'
+import mayorLantern from '../assets/mayor-lantern.webp'
+import saltRoad from '../assets/salt-road.webp'
+import reedBasin from '../assets/reed-basin.webp'
+import oldBorder from '../assets/old-border.webp'
+import highMoor from '../assets/high-moor.webp'
+import beaconRoad from '../assets/beacon-road.webp'
+import beaconRidge from '../assets/beacon-ridge.webp'
+import lockVault from '../assets/lock-vault.webp'
+import relayVault from '../assets/relay-vault.webp'
+import lampworks from '../assets/lampworks.webp'
 
 export { clearing, deedbornLogo, fieldMap, goblin, grain, guildHall, guildmaster, hero, spearBody, swordBody, townMap, troll, weaponBody }
 
@@ -62,10 +82,12 @@ export const mapArt: Record<MapId, string> = {
   ashford: townMap, 'north-road': fieldMap, rootcellar, briarwood, stonecut, blackfen, cinder, greyhaven, quarry, crypt, vault,
   whitepine, rimegate, glacier, crown, spire,
   redwater, merewatch, copperwood, brassworks, glasswaste, sunward, citadel, archive,
+  'salt-road': saltRoad, 'reed-basin': reedBasin, 'old-border': oldBorder, 'high-moor': highMoor, 'beacon-road': beaconRoad,
+  'beacon-ridge': beaconRidge, 'last-causeway': causeway, fordwatch, borderhaven, lanternhold, lockVault, relayVault, lampworks,
 }
-export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant, stalker, sentinel, sunRevenant }
-export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow, dust }
-export const mayorArt: Record<TownId, string> = { ashford: mayorAshford, greyhaven: mayorGreyhaven, rimegate: mayorRimegate, merewatch: mayorMerewatch, sunward: mayorSunward }
+export const enemyArt: Record<EnemyId, string> = { goblin, troll, wolf, stone, wisp, knight, rimewolf, warden, revenant, stalker, sentinel, sunRevenant, lockSentry, moorRevenant, beaconGuard, vale }
+export const battleArt: Record<Stage, string> = { clearing, forest, dungeon, snow, dust, causeway }
+export const mayorArt: Record<TownId, string> = { ashford: mayorAshford, greyhaven: mayorGreyhaven, rimegate: mayorRimegate, merewatch: mayorMerewatch, sunward: mayorSunward, fordwatch: mayorFord, borderhaven: mayorBorder, lanternhold: mayorLantern }
 
 const images = new Map<string, Promise<HTMLImageElement>>()
 

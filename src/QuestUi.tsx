@@ -1,9 +1,11 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarArt } from './AvatarArt'
+import { enemyArt, guildmaster, mayorArt } from './art'
 import { activeWeapon, equipmentInfo, equippedItem, LEVEL_CAP, lootDetails, qualities, stats, xpForLevel, type Character, type ItemReward } from './game'
 import { activeQuestIds, canAcceptQuest, canReachTargets, mayors, npcName, npcTown, questFor, questIds, questProgressCount, questReward, type QuestId, type QuestNpc } from './quests'
 import { Coins, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
 import { maps } from './world-data'
+import { chapters, currentStory, storyDestination, storyLevel, storySteps, type StoryStep } from './story'
 
 function PaperDialog({ title, className, children, onClose }: { title: string; className: string; children: ReactNode; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -22,12 +24,12 @@ function PaperDialog({ title, className, children, onClose }: { title: string; c
   </dialog>
 }
 
-export function GuildMail({ character, quests, disabled, onRead }: {
-  character: Character; quests: readonly QuestId[]; disabled: boolean; onRead: () => void
+export function GuildMail({ character, quests, story, disabled, onRead }: {
+  character: Character; quests: readonly QuestId[]; story?: string; disabled: boolean; onRead: () => void
 }) {
   const [open, setOpen] = useState(false)
   const envelope = useRef<HTMLButtonElement>(null)
-  const unread = quests.some(id => !character.guildLettersRead.includes(id))
+  const unread = (story && character.storyLetterRead !== character.storyStep) || quests.some(id => !character.guildLettersRead.includes(id))
   const label = `${unread ? 'New letter' : 'Letter'} from Guildmaster Elowen`
   return <>
     <button ref={envelope} className="guild-mail" data-unread={unread} aria-label={label} title={label} aria-haspopup="dialog" disabled={disabled} onClick={() => {
@@ -39,11 +41,30 @@ export function GuildMail({ character, quests, disabled, onRead }: {
     {open && <PaperDialog title="Letter from the Guild" className="guild-letter" onClose={() => { setOpen(false); envelope.current?.focus() }}>
       <div className="guild-letter-copy">
         <p>Well met, {character.name},</p>
-        <p>{quests.length === 1 ? 'A new commission has come to my desk.' : 'Several new commissions have come to my desk.'} Come to the Guild Hall in Ashford and ask for me. I shall give you the particulars there.</p>
+        {story && <p>{story}</p>}
+        {quests.length > 0 && <p>{quests.length === 1 ? 'A new commission has come to my desk.' : 'Several new commissions have come to my desk.'} Come to the Guild Hall in Ashford and ask for me. I shall give you the particulars there.</p>}
         <p className="guild-letter-signature">By my hand,<br /><strong>Elowen</strong><br />Guildmaster of Ashford</p>
       </div>
     </PaperDialog>}
   </>
+}
+
+export function StoryDialogue({ step, error, busy, conflict, onAdvance, onClose, onReload }: {
+  step: StoryStep; error: string; busy: boolean; conflict: boolean; onAdvance: () => void; onClose: () => void; onReload: () => void
+}) {
+  const portrait = step.speaker === 'elowen' ? guildmaster : step.speaker === 'vale' ? enemyArt.vale : step.speaker ? mayorArt[step.speaker] : undefined
+  const speaker = step.speaker === 'elowen' ? npcName('guildmaster') : step.speaker === 'vale' ? 'Marshal Vale' : step.speaker ? npcName(step.speaker) : storyDestination(step)
+  return <PaperDialog title={step.title} className="story-dialog" onClose={onClose}>
+    <div className={`story-dialog-body${portrait ? ' with-portrait' : ''}`}>
+      {portrait && <img src={portrait} alt="" />}
+      <div><h3>{speaker}</h3>{step.text.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</div>
+    </div>
+    {error && <p role="alert">{error}</p>}
+    <footer className="character-dialog-actions">
+      {conflict ? <button className="button" onClick={onReload}>Return to Menu</button>
+        : <button className="button primary" onClick={onAdvance} disabled={busy}>{busy ? 'Saving…' : step.encounter ? 'Face the Encounter' : 'Continue Story'}</button>}
+    </footer>
+  </PaperDialog>
 }
 
 function recipientLabel(npc: QuestNpc) {
@@ -100,7 +121,7 @@ export function QuestDialogue({ npc, character, busy, conflict, error, notice, o
             <p className="quest-destination">{quest.maps && `${quest.maps.map(map => maps[map].name).join(' or ')} · `}Return to {recipientLabel(quest.recipient)}</p>
             {targetsOutleveled && <p className="quest-destination">You have outleveled the target areas. Their monsters no longer spawn.</p>}
             <footer><div>
-              <span>{reward.xp} XP · {reward.coins} coins</span>
+              <span>{character.level < LEVEL_CAP ? `${reward.xp} XP · ` : ''}{reward.coins} coins</span>
               {!!reward.items.length && <ul className="quest-reward-items" aria-label="Item rewards">{reward.items.map(item => <li key={`${item.kind}-${item.id}`}>{rewardLabel(item)}</li>)}</ul>}
             </div>
               {ready && quest.recipient === npc ? <button className="button primary small" disabled={locked} onClick={() => onTurnIn(id)} aria-label={`Turn in ${quest.title}`}>Turn In</button> :
@@ -122,6 +143,9 @@ export function QuestTracker({ character, onAbandon, locked }: {
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState<QuestId | null>(null)
   const active = activeQuestIds(character)
+  const story = currentStory(character)
+  const storyLocked = !!story && character.level < storyLevel(story)
+  const evidence = storySteps.slice(0, character.storyStep).flatMap(step => step.evidence ? [step.evidence] : [])
 
   function close() {
     setOpen(false)
@@ -138,7 +162,14 @@ export function QuestTracker({ character, onAbandon, locked }: {
       if (event.key === 'Escape') { event.stopPropagation(); close() }
     }}>
       <header className="game-dialog-heading"><h2>Quest Tracker</h2><button className="button quiet small" onClick={close}>Close</button></header>
-      {!active.length && <p>No active quests. Speak to a mayor or Guildmaster Elowen to get started.</p>}
+      <section className="story-objective" aria-label="Main story">
+        <p className="eyebrow">{story && !storyLocked ? `Main story · Chapter ${story.chapter} of ${chapters.length}` : 'Main story'}</p>
+        {storyLocked && story ? <p>Continue the main story at level {storyLevel(story)}.</p>
+          : <><h3>{story?.title ?? 'The Road Charter'}</h3>{story ? <><p>{story.objective}</p><p className="quest-destination">{storyDestination(story)}</p></>
+            : <p>The roads are open. Launch campaign complete.</p>}</>}
+        {!!evidence.length && <details><summary>Story journal</summary><ul>{evidence.map(entry => <li key={entry}>{entry}</li>)}</ul></details>}
+      </section>
+      {!active.length && <p>No active side quests.</p>}
       <ul className="tracked-quests">{active.map(id => {
         const quest = questFor(id)
         const count = questProgressCount(character, id)

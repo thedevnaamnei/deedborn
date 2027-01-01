@@ -109,7 +109,7 @@ export function Inventory({ character, initialItem, busy, notice, error, conflic
               <p>{potionDescription(selected.id)} {character.potions[selected.id]} carried.</p>
               {potion && 'turns' in potion.effect && <p>Drink during combat from the skill strip.</p>}
             </> : <>
-              {item && gear && <><p className={`quality-label quality-${item.quality}`}>{qualities[item.quality].name} · {gear.kind === 'forged' && `Lv. ${item.level} · `}Up to +{qualities[item.quality].cap}</p>
+              {item && gear && <><p className={`quality-label quality-${item.quality}`}>{qualities[item.quality].name} · {item.level > 1 && `Lv. ${item.level} · `}Up to +{qualities[item.quality].cap}</p>
                 <p>{item.description}</p><p className="item-mods">{gearModifiers(item.stats, item.kind, upgraded)}</p>
                 {copies > 1 && <p>{copies} carried · {copies - 1} spare</p>}</>}
             </>}

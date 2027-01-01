@@ -2,6 +2,11 @@ import { encounterCoins, encounterExperience, encounterMaterials, type Encounter
 import { forgeMaterials, forgedModifiers, moldFor, ordinaryMaterials, type ForgedGear, type ForgeMaterial } from './forge-data'
 import type { StoreVisit } from './store'
 import { npcTown, questFor, questProgressCount, questReward, recordQuestVictory, type QuestId, type QuestJournal, type QuestNpc } from './quests'
+import { xpForLevel } from './progression'
+import { atStoryDestination, currentStory } from './story'
+import { lateSkills, lateSkillLinks, type LateSkill } from './late-skills'
+
+export { xpForLevel } from './progression'
 
 export const LEVEL_CAP = 99
 
@@ -49,6 +54,7 @@ interface WeaponDefinition {
   description: string
   stats: Partial<Stats>
   spell?: { name: string; cost: number; bonus: number }
+  level?: number
 }
 
 export const weapons = {
@@ -78,6 +84,18 @@ export const weapons = {
   citadelBow: { name: 'Citadel Watch Bow', icon: 'bow', style: 'bow', quality: 'legendary', stats: { power: 81, critChance: 24 }, description: 'The bow of an old citadel sentry.' },
   glassSpear: { name: 'Glasswaste Lance', icon: 'spear', style: 'spear', quality: 'legendary', stats: { power: 77, critChance: 13, critDamage: 25 }, description: 'A desert lance edged with black glass.' },
   archiveSword: { name: 'Last Archivist’s Oath', icon: 'sword', style: 'sword', quality: 'unique', stats: { power: 91, armor: 14, critChance: 17 }, description: 'The sword and shield entrusted to the Archive Warden.' },
+  fordSpear: { name: 'Ford Pike', icon: 'spear', style: 'spear', quality: 'rare', level: 51, stats: { power: 88, critChance: 8 }, description: 'A long pike used to clear the lock gates.' },
+  fordBow: { name: 'Reed Laminate Bow', icon: 'bow', style: 'bow', quality: 'legendary', level: 57, stats: { power: 105, critChance: 16 }, description: 'Laminated wood that bends in the river damp.' },
+  fordStaff: { name: 'Lockkeeper’s Staff', icon: 'staff', style: 'staff', quality: 'rare', level: 56, stats: { power: 95, mana: 18 }, spell: { name: 'Lockfire', cost: 6, bonus: 28 }, description: 'Its lamp burns above the flood line.' },
+  lockOath: { name: 'Oath of the Lock', icon: 'sword', style: 'sword', quality: 'unique', level: 62, stats: { power: 123, armor: 21 }, description: 'The iron oath of the Deep Lockkeeper.' },
+  borderAxe: { name: 'Boundary Axe', icon: 'axe', style: 'axe', quality: 'rare', level: 65, stats: { power: 114, critDamage: 24 }, description: 'The edge still bears its old muster marks.' },
+  borderSpear: { name: 'Heather Pike', icon: 'spear', style: 'spear', quality: 'rare', level: 69, stats: { power: 119, critChance: 12 }, description: 'A well-balanced pike from the border roads.' },
+  moorTome: { name: 'Moorland Register', icon: 'tome', style: 'tome', quality: 'legendary', level: 72, stats: { power: 132, mana: 24 }, spell: { name: 'Heatherflame', cost: 7, bonus: 37 }, description: 'An old watch register bound against the wet.' },
+  lanternBow: { name: 'Signal Bow', icon: 'bow', style: 'bow', quality: 'rare', level: 79, stats: { power: 138, critChance: 18 }, description: 'Made for beacon crews on exposed ridges.' },
+  lanternShield: { name: 'Beacon Sword & Shield', icon: 'sword', style: 'sword', quality: 'rare', level: 82, stats: { power: 145, armor: 24 }, description: 'The shield carries a stamped lantern.' },
+  ridgeStaff: { name: 'Amber Beacon Staff', icon: 'staff', style: 'staff', quality: 'legendary', level: 85, stats: { power: 154, mana: 27 }, spell: { name: 'Amber Flare', cost: 8, bonus: 46 }, description: 'Heat moves inside its polished lens.' },
+  keepersTome: { name: 'Lampkeeper’s Testament', icon: 'tome', style: 'tome', quality: 'unique', level: 92, stats: { power: 180, mana: 36 }, spell: { name: 'Furnace Light', cost: 8, bonus: 58 }, description: 'A book of oaths recovered from the Lampworks.' },
+  causewaySpear: { name: 'Causeway Pike', icon: 'spear', style: 'spear', quality: 'rare', level: 93, stats: { power: 167, critChance: 12 }, description: 'A long bridge pike weighted for the wind.' },
 } as const satisfies Record<string, WeaponDefinition>
 
 export type Weapon = keyof typeof weapons
@@ -101,7 +119,13 @@ export const armors = {
   sunCoat: { name: 'Sunward Coat', quality: 'legendary', stats: { health: 56, armor: 25, mana: 8 }, description: 'Pale fiber quilted over resilient desert steel.' },
   sunLamellar: { name: 'Sunward Lamellar', quality: 'legendary', stats: { health: 49, armor: 28 }, description: 'Overlapping steel scales keep the sand out.' },
   archivePlate: { name: 'Archive Warden’s Plate', quality: 'unique', stats: { health: 64, armor: 30, mana: 9 }, description: 'A suit of plate stamped with the archive seal.' },
-} as const satisfies Record<string, { name: string; quality: Quality; stats: Partial<Stats>; description: string }>
+  fordMail: { name: 'Fordwatch Mail', quality: 'rare', level: 51, stats: { health: 65, armor: 34 }, description: 'Closely fitted rings with a river-cloth liner.' },
+  borderMail: { name: 'Border March Mail', quality: 'rare', level: 65, stats: { health: 87, armor: 46 }, description: 'Deep overlapping panels of blackened metal.' },
+  relayMantle: { name: 'Mantle of the High Relay', quality: 'unique', level: 76, stats: { health: 108, armor: 57, mana: 12 }, description: 'The old relay keeper wore this through winter watch.' },
+  lanternPlate: { name: 'Lanternhold Plate', quality: 'rare', level: 79, stats: { health: 105, armor: 60 }, description: 'Thick steel for the ridge patrol.' },
+  causewayMail: { name: 'Causeway Mail', quality: 'rare', level: 93, stats: { health: 128, armor: 72 }, description: 'Oiled rings and reinforced bridge-watch plates.' },
+  charterMantle: { name: 'Mantle of the Road Charter', quality: 'unique', level: 99, stats: { health: 150, armor: 82, mana: 15 }, description: 'Given in Ashford for reopening the crossing.' },
+} as const satisfies Record<string, { name: string; quality: Quality; level?: number; stats: Partial<Stats>; description: string }>
 
 export type Armor = keyof typeof armors
 export const armorIds = Object.keys(armors) as Armor[]
@@ -170,7 +194,7 @@ export const actions = {
   trip: { name: 'Trip', icon: 'trip' },
 } as const
 
-export const skills = {
+const coreSkills = {
   guard: { name: 'Guard Training', type: 'Passive', description: 'Reduce the first unblocked heavy attack of an encounter by 3 damage.' },
   steady: { name: 'Steady Hands', type: 'Passive', description: 'Your opening weapon hit in each encounter deals 3 extra damage.' },
   brace: { name: 'Brace', type: 'Active', description: 'Block the next hit before your next turn. Requires a shield.' },
@@ -373,10 +397,12 @@ export const skills = {
   pureWater: { name: 'Pure Water', type: 'Stat', description: '+8 Max Mana', stats: { mana: 8 } },
 } as const
 
-export type Skill = keyof typeof skills
+export type Skill = keyof typeof coreSkills | LateSkill
+export const skills: Record<Skill, { name: string; type: 'Stat' | 'Passive' | 'Active'; description: string; stats?: Partial<Stats> }> = { ...coreSkills, ...lateSkills }
 export type SkillPoint = Skill | 'start'
 
 export const skillLinks: readonly (readonly [SkillPoint, SkillPoint])[] = [
+  ...lateSkillLinks,
   ['start', 'vigor'], ['start', 'guard'], ['start', 'plating'], ['start', 'steady'], ['start', 'focus'], ['start', 'force'], ['start', 'precision'],
   ['guard', 'brace'], ['plating', 'brace'], ['plating', 'ironhide'], ['brace', 'counter'], ['ironhide', 'counter'], ['counter', 'bash'], ['steady', 'bash'], ['steady', 'momentum'], ['force', 'momentum'], ['force', 'edge'], ['momentum', 'edge'], ['edge', 'bash'],
   ['vigor', 'mend'], ['vigor', 'hardiness'], ['mend', 'fieldcraft'], ['hardiness', 'fieldcraft'], ['fieldcraft', 'reserve'], ['reserve', 'focus'], ['reserve', 'embers'], ['focus', 'kindle'], ['kindle', 'embers'], ['embers', 'spark'], ['spark', 'aim'],
@@ -483,11 +509,13 @@ export interface Character {
   checkpoint: Checkpoint
   quests: QuestJournal
   guildLettersRead: QuestId[]
+  storyStep: number
+  storyLetterRead: number
 }
 
 export function createCharacter(name: string, avatar: Avatar): Character {
   return { name: name.trim(), avatar, level: 1, xp: 0, learned: [], equipped: 'sword', ownedWeapons: [...startingWeapons], ownedArmor: [...startingArmor], armor: 'jerkin', upgrades: { ...startingUpgrades }, armorUpgrades: { ...startingArmorUpgrades }, materials: { ...startingMaterials }, mapId: 'ashford', lastTown: 'ashford', dungeons: {}, victories: 0, cleared: [], checkpoint: 'guild',
-    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {}, quests: {}, guildLettersRead: [],
+    coins: STARTING_COINS, potions: { ...startingPotions }, spareWeapons: {}, spareArmor: {}, stores: {}, quests: {}, guildLettersRead: [], storyStep: 0, storyLetterRead: -1,
     forgeMaterials: {}, forgedGear: [], forgedWeapon: null, forgedArmor: null, nextForgeId: 1,
     vitals: { health: baseStats.health, mana: baseStats.mana, at: Date.now() } }
 }
@@ -504,7 +532,7 @@ export function stats(character: Character, weapon?: Weapon) {
     power: baseStats.power + Math.floor(levelBonus / 2), armor: baseStats.armor + Math.floor(levelBonus / 5) }
   const statNodes = character.learned.flatMap(skill => {
     const node = skills[skill]
-    return 'stats' in node ? [node.stats] : []
+    return node.stats ? [node.stats] : []
   })
   const forgedWeapon = weapon === undefined ? character.forgedGear.find(item => item.id === character.forgedWeapon) : undefined
   const forgedArmor = character.forgedGear.find(item => item.id === character.forgedArmor)
@@ -579,10 +607,6 @@ export function actionIcon(action: Action) {
   return isPotion(action) ? potions[action].icon : actions[action].icon
 }
 
-export function xpForLevel(level: number) {
-  return Math.round(10 * 1.4 ** (level - 1))
-}
-
 export function isSkillReachable(learned: readonly Skill[], skill: Skill) {
   const owned = (id: SkillPoint) => id === 'start' || learned.includes(id)
   return skillLinks.some(([left, right]) => (left === skill && owned(right)) || (right === skill && owned(left)))
@@ -628,7 +652,7 @@ export function equipmentInfo(character: Character, item: EquipmentItem) {
       description: forged.special ? `Forged with ${forgeMaterials[forged.special].name}.` : 'Forged at a town blacksmith.' }
   }
   const gear = item.kind === 'weapon' ? weapons[item.id] : { ...armors[item.id], icon: 'shield' as const }
-  return { ...gear, kind: item.kind, rank: gearRank(character, item), level: 1 }
+  return { ...gear, kind: item.kind, rank: gearRank(character, item), level: 'level' in gear ? gear.level : 1 }
 }
 
 export function upgradeCost(character: Character, item: EquipmentItem) {
@@ -689,6 +713,15 @@ export function turnInQuest(character: Character, npc: QuestNpc, id: QuestId): C
     quests: { ...character.quests, [id]: { count: quest.count, completed: true } } }
 }
 
+export function advanceStory(character: Character, screen: Checkpoint, defeated?: string): Character {
+  const step = currentStory(character)
+  if (!step || !atStoryDestination(character, step, screen) || step.encounter?.id !== defeated) return character
+  const reward = step.reward
+  const xp = step.encounter ? encounterExperience(step.encounter) : Math.round(xpForLevel(character.level) * (reward?.xpLevels ?? 0))
+  const next = reward?.items?.length ? applyItemChanges(character, reward.items) : character
+  return { ...next, ...experienceAfter(character, xp), coins: character.coins + (reward?.coins ?? 0), storyStep: character.storyStep + 1 }
+}
+
 function applyItemChanges(character: Character, items: readonly ItemReward[]): Character {
   let rewarded = character
   const potions = { ...character.potions }
@@ -721,9 +754,11 @@ const specialByEnemy: Record<EnemyId, ForgeMaterial> = {
   goblin: 'emberPearl', troll: 'mossHeart', wolf: 'mossHeart', stone: 'wardstone', wisp: 'spiritThread',
   knight: 'emberPearl', rimewolf: 'mossHeart', warden: 'wardstone', revenant: 'windglass',
   stalker: 'mossHeart', sentinel: 'wardstone', sunRevenant: 'windglass',
+  lockSentry: 'lockBronze', moorRevenant: 'moorAsh', beaconGuard: 'beaconLens', vale: 'windglass',
 }
 
 export function rollEncounterLoot(encounter: Encounter, random = Math.random): LootItem[] {
+  if (encounter.story) return []
   const boss = encounter.bossReward
   const loot: LootItem[] = boss ? [boss.guaranteed] : []
   const gear = boss ? boss.bonus ?? [] : [...(encounter.gear ?? []), ...(encounter.enemy === 'troll' ? trollLoot : [])]
@@ -744,13 +779,17 @@ export function rollEncounterLoot(encounter: Encounter, random = Math.random): L
     if (extra) loot.push({ kind: 'forgeMaterial', id: ordinaryMaterials[extra][source.slot], count: 1 })
   }
   if ((boss || encounter.wanderer) && random() < (boss ? .35 : .15)) {
-    loot.push({ kind: 'forgeMaterial', id: specialByEnemy[encounter.enemy], count: 1 })
+    const pool = boss?.specialPool
+    const id = pool?.length ? pool[Math.floor(random() * pool.length)] : specialByEnemy[encounter.enemy]
+    loot.push({ kind: 'forgeMaterial', id, count: 1 })
   }
   return loot
 }
 
-export function enemyIntent(enemy: Enemy, turn: number) {
-  return enemy.moves[(turn - 1) % enemy.moves.length]
+export function enemyIntent(enemy: Enemy, turn: number, remainingHealth = enemy.health) {
+  if (enemy.id !== 'vale') return enemy.moves[(turn - 1) % enemy.moves.length]
+  const phase = remainingHealth > enemy.health * 2 / 3 ? 0 : remainingHealth > enemy.health / 3 ? 1 : 2
+  return enemy.moves[phase * 2 + (turn - 1) % 2]
 }
 
 export interface BattleEntry {
@@ -797,18 +836,27 @@ export function actionDetails(character: Character, battle: BattleState, action:
     const full = !('turns' in effect) && battle[effect.kind] >= maximum[effect.kind]
     return `${potionDescription(action)} ${held === 0 ? 'None left.' : full ? `Your ${effect.kind} is full.` : `${held} left. Uses your turn.`}`
   }
-  if (action === 'strike') return `Deal ${power} damage.`
+  if (action === 'strike') {
+    const consecutive = battle.lastAction === 'strike' ? (character.learned.includes('momentum') ? 2 : 0) + (character.learned.includes('arms-3-4') ? 8 : 0) : 0
+    const opening = !battle.opened && character.learned.includes('steady') ? 3 : 0
+    return `Deal ${power + consecutive + opening} damage.`
+  }
   if (action === 'cast') {
     const spell = weaponSpell(activeWeapon(character))
     if (!spell) return 'Equip a staff or tome to cast.'
     return `Deal ${power + spell.bonus} damage for ${spell.cost} mana.${battle.mana < spell.cost ? ' You need more mana.' : ''}`
   }
-  if (action === 'trip') return skills.trip.description
-  if (action === 'mend' || action === 'kindle') return `${skills[action].description}${battle.mana < 3 ? ' You need more mana.' : ''}`
+  if (action === 'trip') return `${skills.trip.description}${character.learned.includes('footwork-3-4') ? ' Watchful Footwork reduces heavy hits by 8 more.' : ''}`
+  if (action === 'mend' || action === 'kindle') {
+    const outer = action === 'mend' ? 'remedies-3-4' : 'fire-3-4'
+    return `${skills[action].description}${character.learned.includes(outer) ? ` ${skills[outer].description}` : ''}${battle.mana < 3 ? ' You need more mana.' : ''}`
+  }
   if (weapons[activeWeapon(character)].style !== 'sword') return 'Equip Sword & Shield to use this skill.'
   if (action === 'brace') return skills.brace.description
   if (battle.turn < battle.bashReady) return `Ready in ${battle.bashReady - battle.turn} turn${battle.bashReady - battle.turn === 1 ? '' : 's'}.`
-  return `Deal ${power + 2} damage. A previous block also weakens the enemy’s next hit.`
+  const afterBlock = battle.blockedLast ? (character.learned.includes('counter') ? 4 : 0) + (character.learned.includes('guard-3-4') ? 12 : 0) : 0
+  const opening = !battle.opened && character.learned.includes('steady') ? 3 : 0
+  return `Deal ${power + 2 + afterBlock + opening} damage. A previous block also weakens the enemy’s next hit.`
 }
 
 export function canUseAction(character: Character, battle: BattleState, action: Action) {
@@ -826,6 +874,7 @@ export function canUseAction(character: Character, battle: BattleState, action: 
 export function playTurn(character: Character, enemy: Enemy, battle: BattleState, action: Action, random = Math.random): BattleState {
   if (!canUseAction(character, battle, action)) return battle
   const { power, armor, critChance, critDamage, health, mana } = stats(character)
+  const intent = enemyIntent(enemy, battle.turn, battle.enemyHealth)
   const next: BattleState = { ...battle, lastAction: action, log: [...battle.log], buffs: { ...battle.buffs } }
   const learned = (id: Skill) => character.learned.includes(id)
   const note = (actor: BattleEntry['actor'], text: string) => next.log.push({ turn: battle.turn, actor, text })
@@ -845,46 +894,47 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
     note('player', 'You raise your shield and brace.')
   } else if (action === 'mend') {
     const remedy = battle.health <= health / 2 && learned('fieldRemedy') ? 3 : 0
-    const restored = Math.min(health - battle.health, 10 + (learned('fieldcraft') ? 4 : 0) + remedy)
+    const restored = Math.min(health - battle.health, 10 + (learned('fieldcraft') ? 4 : 0) + remedy + (learned('remedies-3-4') ? Math.round(health * .10) : 0))
     next.health += restored
     next.mana -= 3
     note('player', `Mend restores ${restored} health for 3 mana${remedy ? ' with Field Remedy' : ''}.`)
   } else if (action === 'kindle') {
     next.mana -= 3
     next.enemyHealth = Math.max(0, battle.enemyHealth - 4)
-    next.burn = 2 + (learned('embers') ? 1 : 0)
+    next.burn = 2 + (learned('embers') ? 1 : 0) + (learned('fire-3-4') ? 1 : 0)
     note('player', 'Kindle deals 4 damage and sets the enemy alight.')
   } else {
     const spell = action === 'cast' ? weaponSpell(activeWeapon(character)) : undefined
     const opening = !spell && !battle.opened && learned('steady') ? 3 : 0
-    const momentum = action === 'strike' && battle.lastAction === 'strike' && learned('momentum') ? 2 : 0
-    const bashBonus = action === 'bash' ? 2 + (battle.blockedLast && learned('counter') ? 4 : 0) : 0
+    const momentum = action === 'strike' && battle.lastAction === 'strike' ? (learned('momentum') ? 2 : 0) + (learned('arms-3-4') ? 8 : 0) : 0
+    const bashBonus = action === 'bash' ? 2 + (battle.blockedLast ? (learned('counter') ? 4 : 0) + (learned('guard-3-4') ? 12 : 0) : 0) : 0
     const critical = critChance > 0 && random() * 100 < critChance
     const measured = critical && action === 'strike' && learned('measuredBlow') ? 3 : 0
     const attackPower = power + (battle.buffs.power?.amount ?? 0)
-    const damage = Math.round(((action === 'trip' ? Math.ceil(attackPower / 2) : attackPower) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1)) + measured
+    const rawDamage = Math.round(((action === 'trip' ? Math.ceil(attackPower / 2) : attackPower) + opening + momentum + bashBonus + (spell?.bonus ?? 0)) * (critical ? critDamage / 100 : 1)) + measured
+    const damage = intent.guard ? Math.round(rawDamage * .6) : rawDamage
     next.enemyHealth = Math.max(0, battle.enemyHealth - damage)
     if (spell) next.mana -= spell.cost
     else next.opened = true
-    note('player', `${actionName(character, action)} hits for ${damage} damage${critical ? ' (critical)' : ''}${opening ? ' with Steady Hands' : momentum ? ' with Momentum' : ''}.`)
+    note('player', `${actionName(character, action)} hits for ${damage} damage${critical ? ' (critical)' : ''}${opening ? ' with Steady Hands' : momentum ? ` with ${learned('arms-3-4') ? 'Cleaving Rhythm' : 'Momentum'}` : ''}.`)
     if (measured) note('effect', `Measured Blow adds ${measured} damage to the critical hit.`)
+    if (intent.guard) note('effect', `${enemy.name}’s guard absorbs part of the hit.`)
     if (action === 'bash') next.bashReady = battle.turn + 3
   }
   if (next.enemyHealth > 0 && next.burn) {
     const banked = learned('bankedFlame')
-    const damage = banked ? 4 : 3
+    const damage = (banked ? 4 : 3) + (learned('fire-3-4') ? Math.round(power * .12) : 0)
     next.enemyHealth = Math.max(0, next.enemyHealth - damage)
     next.burn--
-    note('effect', `${enemy.name} takes ${damage} burn damage${banked ? ' with Banked Flame' : ''}.`)
+    note('effect', `${enemy.name} takes ${damage} burn damage${learned('fire-3-4') ? ' with Kiln Keeper' : banked ? ' with Banked Flame' : ''}.`)
   }
   if (next.enemyHealth === 0) {
     next.outcome = 'victory'
     note('scene', enemy.victory)
   } else {
-    const intent = enemyIntent(enemy, battle.turn)
     next.blockedLast = action === 'brace' && intent.damage > 0
     if (!intent.damage) {
-      note('enemy', `${enemy.name} holds back.`)
+      note('enemy', intent.guard ? `${enemy.name} holds a defensive stance.` : `${enemy.name} holds back.`)
     } else if (next.blockedLast) {
       note('effect', `Brace blocks ${enemy.name}’s ${intent.name.toLowerCase()}.`)
     } else {
@@ -892,7 +942,7 @@ export function playTurn(character: Character, enemy: Enemy, battle: BattleState
       const guarded = firstHeavy && learned('guard')
       const watch = firstHeavy && learned('keepWatch')
       const quickstep = action === 'trip' && intent.heavy && learned('quickstep')
-      const stagger = action === 'trip' ? 4 + (learned('footwork') ? 2 : 0) : action === 'bash' && battle.blockedLast ? 4 : 0
+      const stagger = action === 'trip' ? 4 + (learned('footwork') ? 2 : 0) + (intent.heavy && learned('footwork-3-4') ? 8 : 0) : action === 'bash' && battle.blockedLast ? 4 : 0
       const reduction = (guarded ? 3 : 0) + (watch ? 2 : 0) + (quickstep ? 3 : 0)
       const damage = Math.max(1, intent.damage - armor - (next.buffs.armor?.amount ?? 0) - reduction - stagger)
       next.health = Math.max(0, next.health - damage)

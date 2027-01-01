@@ -1,13 +1,14 @@
 import type { Character, GearItem, Material } from './game'
-import type { ForgeTier } from './forge-data'
+import type { ForgeMaterial, ForgeTier } from './forge-data'
+import { xpForLevel } from './progression'
 
-export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight' | 'rimewolf' | 'warden' | 'revenant' | 'stalker' | 'sentinel' | 'sunRevenant'
-export type TownId = 'ashford' | 'greyhaven' | 'rimegate' | 'merewatch' | 'sunward'
-export type DungeonId = 'rootcellar' | 'quarry' | 'crypt' | 'vault' | 'spire' | 'brassworks' | 'archive'
-export type FieldId = 'north-road' | 'briarwood' | 'stonecut' | 'blackfen' | 'cinder' | 'whitepine' | 'glacier' | 'crown' | 'redwater' | 'copperwood' | 'glasswaste' | 'citadel' | DungeonId
+export type EnemyId = 'goblin' | 'troll' | 'wolf' | 'stone' | 'wisp' | 'knight' | 'rimewolf' | 'warden' | 'revenant' | 'stalker' | 'sentinel' | 'sunRevenant' | 'lockSentry' | 'moorRevenant' | 'beaconGuard' | 'vale'
+export type TownId = 'ashford' | 'greyhaven' | 'rimegate' | 'merewatch' | 'sunward' | 'fordwatch' | 'borderhaven' | 'lanternhold'
+export type DungeonId = 'rootcellar' | 'quarry' | 'crypt' | 'vault' | 'spire' | 'brassworks' | 'archive' | 'lockVault' | 'relayVault' | 'lampworks'
+export type FieldId = 'north-road' | 'briarwood' | 'stonecut' | 'blackfen' | 'cinder' | 'whitepine' | 'glacier' | 'crown' | 'redwater' | 'copperwood' | 'glasswaste' | 'citadel' | 'salt-road' | 'reed-basin' | 'old-border' | 'high-moor' | 'beacon-road' | 'beacon-ridge' | 'last-causeway' | DungeonId
 export type MapId = TownId | FieldId
-export type Stage = 'clearing' | 'forest' | 'dungeon' | 'snow' | 'dust'
-export type EnemyMove = { name: string; damage: number; heavy?: boolean }
+export type Stage = 'clearing' | 'forest' | 'dungeon' | 'snow' | 'dust' | 'causeway'
+export type EnemyMove = { name: string; damage: number; heavy?: boolean; guard?: boolean }
 
 export interface Enemy {
   id: EnemyId
@@ -32,11 +33,15 @@ export const enemies: Record<EnemyId, Enemy> = {
   stalker: { id: 'stalker', name: 'Reed Stalker', level: 31, health: 186, opening: 'A russet beast springs from the reeds.', victory: 'The stalker falls into the reeds.', moves: [{ name: 'Reed rush', damage: 48, heavy: true }, { name: 'Raking claws', damage: 36 }, { name: 'Stalk', damage: 0 }] },
   sentinel: { id: 'sentinel', name: 'Brass Sentinel', level: 36, health: 221, opening: 'The brass plates begin to turn on their hinges.', victory: 'The sentinel seizes and goes still.', moves: [{ name: 'Iron press', damage: 55, heavy: true }, { name: 'Hammer strike', damage: 41 }, { name: 'Wind the spring', damage: 0 }] },
   sunRevenant: { id: 'sunRevenant', name: 'Sun Revenant', level: 42, health: 252, opening: 'A dust-worn spear catches the sun.', victory: 'The spear drops to the stone.', moves: [{ name: 'Searing sweep', damage: 62, heavy: true }, { name: 'Sunsteel thrust', damage: 45 }, { name: 'Gather heat', damage: 0 }] },
+  lockSentry: { id: 'lockSentry', name: 'Lock Sentry', level: 55, health: 400, opening: 'The lock sentry heaves itself up from the water.', victory: 'The sentry settles into the silt.', moves: [{ name: 'Winch jam', damage: 83, heavy: true }, { name: 'Quick wrench', damage: 53 }, { name: 'Reset the gears', damage: 0 }] },
+  moorRevenant: { id: 'moorRevenant', name: 'Moor Revenant', level: 69, health: 635, opening: 'A spear cuts through the heather.', victory: 'The revenant slips back into the moor.', moves: [{ name: 'False retreat', damage: 0 }, { name: 'Hook and pull', damage: 99, heavy: true }, { name: 'Thrust', damage: 70 }] },
+  beaconGuard: { id: 'beaconGuard', name: 'Beacon Guard', level: 82, health: 920, opening: 'Light gathers behind the guard’s stone chest.', victory: 'The light in the guard goes out.', moves: [{ name: 'Beacon hammer', damage: 122, heavy: true }, { name: 'Backhand', damage: 81 }, { name: 'Cool the brazier', damage: 0 }] },
+  vale: { id: 'vale', name: 'Marshal Vale', level: 99, health: 2000, opening: 'Vale plants the poleaxe across the bridge gate. The watch falls silent.', victory: 'Vale lowers the poleaxe and orders the watch to stand down.', moves: [{ name: 'Gatebreaker', damage: 154, heavy: true }, { name: 'Reset stance', damage: 0 }, { name: 'Guard the gate', damage: 0, guard: true }, { name: 'Poleaxe counter', damage: 109 }, { name: 'Watch falls back', damage: 0 }, { name: 'Overhand strike', damage: 132, heavy: true }] },
 }
 
 export interface MaterialDrop { id: Material; count: number }
 interface GearChance { chance: number; item: GearItem }
-interface BossReward { xp: number; coins: number; guaranteed: GearItem; bonus?: readonly GearChance[] }
+interface BossReward { xp: number; coins: number; guaranteed: GearItem; bonus?: readonly GearChance[]; specialPool?: readonly ForgeMaterial[] }
 export interface Encounter {
   id: string
   enemy: EnemyId
@@ -54,6 +59,8 @@ export interface Encounter {
   inDungeon?: boolean
   forgeDrop?: { tier: ForgeTier; slot: number }
   bossReward?: BossReward
+  moves?: readonly EnemyMove[]
+  story?: true
 }
 export type EncounterId = Encounter['id']
 export interface DungeonVisit { cleared: EncounterId[]; departedAt: number }
@@ -96,6 +103,9 @@ const routeSupplies: Partial<Record<FieldId, readonly Material[]>> = {
   glasswaste: ['core', 'silver', 'resin', 'slate'],
   citadel: ['core', 'silver', 'resin', 'slate'],
   archive: ['glass', 'silver', 'slate', 'resin'],
+  'salt-road': ['resin', 'slate', 'silver'], 'reed-basin': ['resin', 'slate'], lockVault: ['silver', 'glass', 'resin'],
+  'old-border': ['slate', 'silver', 'resin'], 'high-moor': ['silver', 'core'], relayVault: ['glass', 'silver', 'resin'],
+  'beacon-road': ['resin', 'slate', 'silver'], 'beacon-ridge': ['slate', 'glass', 'core'], lampworks: ['glass', 'silver', 'resin'], 'last-causeway': ['resin', 'slate', 'silver', 'glass'],
 }
 
 interface RouteDefinition {
@@ -112,7 +122,7 @@ interface RouteDefinition {
   forgeTier?: ForgeTier
   find?: readonly GearChance[]
   wanderer?: { enemy: EnemyId; place: string; level: number }
-  boss?: { name: string; enemy: EnemyId; place: string; level: number; item: GearItem; bonus?: GearChance }
+  boss?: { name: string; enemy: EnemyId; place: string; level: number; item: GearItem; bonus?: GearChance; specialPool?: readonly ForgeMaterial[]; moves?: readonly EnemyMove[] }
 }
 
 function makeRoute({ id, name, kind, links, range: [low, high], stage, types, sites, material, xpFactor = 1, forgeTier, find, boss, wanderer }: RouteDefinition): Expedition {
@@ -127,10 +137,10 @@ function makeRoute({ id, name, kind, links, range: [low, high], stage, types, si
       materials, gear: find, forgeDrop: forgeTier ? { tier: forgeTier, slot: index % 3 } : undefined }
   })
   if (wanderer) encounters.push({ id: `${id}-wanderer`, ...wanderer, x: 83, y: 43, stage, wanderer: true })
-  if (boss) encounters.push({ id: `${id}-boss`, enemy: boss.enemy, name: boss.name, place: boss.place, x: 83, y: 43, stage, level: boss.level, inDungeon: true,
+  if (boss) encounters.push({ id: `${id}-boss`, enemy: boss.enemy, name: boss.name, place: boss.place, x: 83, y: 43, stage, level: boss.level, inDungeon: true, moves: boss.moves,
     materials: [{ id: 'scrap', count: 3 }, { id: material, count: 4 }],
     forgeDrop: forgeTier ? { tier: forgeTier, slot: 0 } : undefined,
-    bossReward: { xp: enemyExperience(boss.level) * 3, coins: 4 + boss.level, guaranteed: boss.item, bonus: boss.bonus ? [boss.bonus] : [] } })
+    bossReward: { xp: enemyExperience(boss.level) * 3, coins: 4 + boss.level, guaranteed: boss.item, bonus: boss.bonus ? [boss.bonus] : [], specialPool: boss.specialPool } })
   return { kind, name, links, encounters }
 }
 
@@ -196,13 +206,51 @@ export const maps: Record<MapId, WorldMap> = {
     find: [{ chance: .16, item: { kind: 'weapon', id: 'sunwardTome' } }, { chance: .15, item: { kind: 'armor', id: 'sunCoat' } }],
     wanderer: { enemy: 'sunRevenant', place: 'Oasis Watch', level: 47 } }),
   sunward: { kind: 'town', name: 'Sunward', links: ['glasswaste', 'citadel'] },
-  citadel: makeRoute({ id: 'citadel', name: 'High Citadel', kind: 'field', links: ['sunward', 'archive'], range: [46, 50], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass', xpFactor: 1.18,
+  citadel: makeRoute({ id: 'citadel', name: 'High Citadel', kind: 'field', links: ['sunward', 'archive', 'salt-road'], range: [46, 50], stage: 'dust', types: ['sunRevenant', 'sentinel'], material: 'glass', xpFactor: 1.18,
     sites: ['Outer Steps', 'South Bastion', 'Glaive Terrace', 'Dune Gate', 'Broken Parapet', 'Flag Court', 'Old Cistern', 'Lookout Wall', 'Red Stair', 'Top Walk', 'Sun Gate', 'Watch Tower'],
     find: [{ chance: .14, item: { kind: 'weapon', id: 'citadelBow' } }, { chance: .16, item: { kind: 'armor', id: 'sunCoat' } }] }),
   archive: makeRoute({ id: 'archive', name: 'Buried Archive', kind: 'dungeon', links: ['citadel'], range: [45, 50], stage: 'dungeon', types: ['sunRevenant', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
     sites: ['Scroll Steps', 'Seal Gallery', 'Scribe Court', 'Dry Well', 'Index Hall', 'Storage Vault', 'Upper Stack', 'Bronze Screen', 'Lower Stack', 'Reading Hall', 'Seal Stair', 'Warden’s Door'],
     find: [{ chance: .17, item: { kind: 'weapon', id: 'citadelBow' } }, { chance: .14, item: { kind: 'armor', id: 'sunCoat' } }],
     boss: { name: 'Archive Warden', enemy: 'sunRevenant', place: 'The Inner Archive', level: 52, item: { kind: 'weapon', id: 'archiveSword' }, bonus: { chance: .30, item: { kind: 'armor', id: 'archivePlate' } } } }),
+  'salt-road': makeRoute({ id: 'salt-road', name: 'Salt Road', kind: 'field', links: ['citadel', 'fordwatch', 'reed-basin'], range: [51, 57], stage: 'dust', types: ['stalker', 'lockSentry'], material: 'glass', xpFactor: 1.18,
+    sites: ['Salt Marker', 'Spillway', 'Reed Bank', 'Mooring Post', 'White Rocks', 'North Sluice', 'Wagon Wharf', 'Drainage Cut', 'Gravel Shelf', 'Signpost', 'Old Toll', 'Ford Approach'],
+    find: [{ chance: .2, item: { kind: 'weapon', id: 'fordSpear' } }, { chance: .16, item: { kind: 'armor', id: 'fordMail' } }], wanderer: { enemy: 'lockSentry', place: 'Flooded Ramp', level: 61 } }),
+  fordwatch: { kind: 'town', name: 'Fordwatch', links: ['salt-road', 'reed-basin'] },
+  'reed-basin': makeRoute({ id: 'reed-basin', name: 'Reed Basin', kind: 'field', links: ['salt-road', 'fordwatch', 'lockVault', 'old-border'], range: [58, 64], stage: 'forest', types: ['lockSentry', 'stalker'], material: 'glass', xpFactor: 1.18,
+    sites: ['Rush Bank', 'Float Bridge', 'White Pier', 'Shallow Lock', 'Flooded Meadow', 'Barge Reach', 'Spare Gate', 'Boathouse', 'Braided Channel', 'Cattail Bend', 'Broken Weir', 'Water Road'],
+    find: [{ chance: .2, item: { kind: 'weapon', id: 'fordBow' } }, { chance: .15, item: { kind: 'armor', id: 'fordMail' } }] }),
+  lockVault: makeRoute({ id: 'lockVault', name: 'Lock Vault', kind: 'dungeon', links: ['reed-basin'], range: [56, 62], stage: 'dungeon', types: ['lockSentry', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+    sites: ['Intake Grate', 'Lower Stairs', 'Screen Pit', 'Sluice Gallery', 'Overflow Pipe', 'Counterweight', 'Wet Steps', 'Pulley Walk', 'Silt Room', 'Spare Shaft', 'Flood Gate', 'Lock Deck'],
+    find: [{ chance: .22, item: { kind: 'weapon', id: 'fordStaff' } }], boss: { name: 'The Deep Lockkeeper', enemy: 'lockSentry', place: 'Counterweight Hall', level: 65, item: { kind: 'weapon', id: 'lockOath' } } }),
+  'old-border': makeRoute({ id: 'old-border', name: 'Old Border Road', kind: 'field', links: ['reed-basin', 'borderhaven', 'high-moor'], range: [65, 71], stage: 'forest', types: ['moorRevenant', 'knight'], material: 'glass', xpFactor: 1.18,
+    sites: ['Boundary Cairn', 'Old Stile', 'Birch Rise', 'Half Gate', 'Whetstone', 'South Bell', 'Lookout', 'Brush Path', 'Long Wall', 'Broken Camp', 'Mill Road', 'Heather Step'],
+    find: [{ chance: .18, item: { kind: 'weapon', id: 'borderAxe' } }, { chance: .14, item: { kind: 'armor', id: 'borderMail' } }], wanderer: { enemy: 'moorRevenant', place: 'The Boundary Stone', level: 75 } }),
+  borderhaven: { kind: 'town', name: 'Borderhaven', links: ['old-border', 'high-moor'] },
+  'high-moor': makeRoute({ id: 'high-moor', name: 'High Moor', kind: 'field', links: ['old-border', 'borderhaven', 'relayVault', 'beacon-road'], range: [72, 78], stage: 'snow', types: ['moorRevenant', 'rimewolf'], material: 'glass', xpFactor: 1.18,
+    sites: ['Covered Post', 'Heather Bank', 'Mud Shelf', 'High Stones', 'Fog Gate', 'Sheep Fold', 'Ridge Sign', 'Broken Relay', 'Boulder Trail', 'Scrub Oak', 'Cloud Fork', 'Moor Crest'],
+    find: [{ chance: .18, item: { kind: 'weapon', id: 'moorTome' } }, { chance: .15, item: { kind: 'armor', id: 'borderMail' } }] }),
+  relayVault: makeRoute({ id: 'relayVault', name: 'Relay Vault', kind: 'dungeon', links: ['high-moor'], range: [72, 78], stage: 'dungeon', types: ['moorRevenant', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+    sites: ['Round Arch', 'Lantern Rack', 'Cold Store', 'Cable Shaft', 'Long Cellar', 'Rock Cut', 'Relay Well', 'Black Step', 'Cog Room', 'Anchor Post', 'Stair Hall', 'Signal Lift'],
+    find: [{ chance: .18, item: { kind: 'weapon', id: 'moorTome' } }], boss: { name: 'Relay Revenant', enemy: 'moorRevenant', place: 'Signal Engine', level: 81, item: { kind: 'armor', id: 'relayMantle' } } }),
+  'beacon-road': makeRoute({ id: 'beacon-road', name: 'Beacon Road', kind: 'field', links: ['high-moor', 'lanternhold', 'beacon-ridge'], range: [79, 85], stage: 'dust', types: ['beaconGuard', 'knight'], material: 'glass', xpFactor: 1.18,
+    sites: ['Lamp Stone', 'Crooked Mile', 'Brazier Slope', 'Ocher Field', 'North Pillar', 'Rook Perch', 'Flat Bridge', 'Warden’s Walk', 'High Pines', 'Clay Step', 'Signal Lane', 'Watch Gate'],
+    find: [{ chance: .19, item: { kind: 'weapon', id: 'lanternBow' } }, { chance: .17, item: { kind: 'armor', id: 'lanternPlate' } }], wanderer: { enemy: 'beaconGuard', place: 'First Beacon', level: 90 } }),
+  lanternhold: { kind: 'town', name: 'Lanternhold', links: ['beacon-road', 'beacon-ridge'] },
+  'beacon-ridge': makeRoute({ id: 'beacon-ridge', name: 'Beacon Ridge', kind: 'field', links: ['beacon-road', 'lanternhold', 'lampworks', 'last-causeway'], range: [86, 92], stage: 'clearing', types: ['beaconGuard', 'moorRevenant'], material: 'glass', xpFactor: 1.18,
+    sites: ['Weatherpost', 'Ledge Path', 'Amber Crag', 'Dove Shelf', 'Glass Road', 'Overlook', 'Watch Picket', 'Forked Cairn', 'Flint Step', 'Beacon Seat', 'South Tower', 'Ridge Gate'],
+    find: [{ chance: .16, item: { kind: 'weapon', id: 'ridgeStaff' } }, { chance: .16, item: { kind: 'armor', id: 'lanternPlate' } }] }),
+  lampworks: makeRoute({ id: 'lampworks', name: 'Lampworks', kind: 'dungeon', links: ['beacon-ridge'], range: [85, 99], stage: 'dungeon', types: ['beaconGuard', 'sentinel'], material: 'core', xpFactor: 1.18, forgeTier: 3,
+    sites: ['Glass Rack', 'Forge Mouth', 'Charcoal Cut', 'Wick Store', 'Lamplight Hall', 'Red Tongs', 'Stack Door', 'Fitting Bench', 'Grand Furnace', 'Oil Store', 'Cooling Bed', 'Foundry Stairs'],
+    find: [{ chance: .2, item: { kind: 'weapon', id: 'ridgeStaff' } }], boss: {
+      name: 'The Keeper of Cinders', enemy: 'beaconGuard', place: 'The Lens Furnace', level: 99, item: { kind: 'weapon', id: 'keepersTome' },
+      specialPool: ['mossHeart', 'wardstone', 'spiritThread', 'windglass', 'emberPearl', 'lockBronze', 'moorAsh', 'beaconLens'],
+      moves: [{ name: 'Furnace hammer', damage: 158, heavy: true }, { name: 'Seal the lens', damage: 0, guard: true },
+        { name: 'Cinder sweep', damage: 109 }, { name: 'Vent the furnace', damage: 0 }],
+    } }),
+  'last-causeway': makeRoute({ id: 'last-causeway', name: 'Last Causeway', kind: 'field', links: ['beacon-ridge'], range: [93, 99], stage: 'causeway', types: ['beaconGuard', 'moorRevenant', 'lockSentry'], material: 'core', xpFactor: 1.18,
+    sites: ['First Span', 'West Verge', 'Dry Dock', 'Broken Arch', 'Bridge Foot', 'Pennant Walk', 'Supply Ramp', 'Guard Post', 'South Span', 'Lift Walk', 'Gate Approach', 'Far Pier'],
+    find: [{ chance: .2, item: { kind: 'weapon', id: 'causewaySpear' } }, { chance: .16, item: { kind: 'armor', id: 'causewayMail' } }] }),
 }
 
 export const mapIds = Object.keys(maps) as MapId[]
@@ -244,6 +292,10 @@ export function availableEncounters(map: Expedition, character: Character) {
 }
 
 export function enemyExperience(level: number) {
+  if (level > 50) {
+    const wins = level <= 80 ? 89 + (level - 50) * 26 / 30 : 115 + (level - 80) * 60 / 18
+    return Math.round(xpForLevel(level) / (wins * 1.18))
+  }
   const growth = 1.38 ** Math.min(level - 1, 23) * 1.30 ** Math.max(0, level - 24)
   return Math.max(level, Math.floor(growth))
 }
@@ -257,13 +309,13 @@ export function encounterEnemy(encounter: Encounter): Enemy {
   const base = enemies[encounter.enemy]
   const extra = encounter.level - base.level
   const level = encounter.level
-  const rareStrike = 11 + 1.25 * Math.min(4, level - 1) + 2.85 * Math.min(15, Math.max(0, level - 5)) + 2 * Math.max(0, level - 20)
+  const rareStrike = 11 + 1.25 * Math.min(4, level - 1) + 2.85 * Math.min(15, Math.max(0, level - 5)) + 2 * Math.max(0, level - 20) + .23 * Math.max(0, level - 50)
   const targetHits = level <= 3 ? 3 : Math.min(10, 4 + Math.floor((level - 4) * 6 / 95))
   const baseHealth = Math.max(base.health + 5 * extra, Math.floor(rareStrike * (targetHits - 1)) + 1)
   const health = encounter.inDungeon ? Math.round(baseHealth * 1.3) : baseHealth
   return { ...base, name: encounter.name ?? base.name, level: encounter.level, health,
     // A creature archetype can appear at several levels without reauthoring its moves.
-    moves: base.moves.map(move => move.damage > 0 ? { ...move, damage: Math.max(1, move.damage + extra) } : move) }
+    moves: encounter.moves ?? base.moves.map(move => move.damage > 0 ? { ...move, damage: Math.max(1, move.damage + extra) } : move) }
 }
 
 export function encounterExperience(encounter: Encounter) {
@@ -271,9 +323,11 @@ export function encounterExperience(encounter: Encounter) {
 }
 
 export function encounterCoins(encounter: Encounter) {
+  if (encounter.story) return 0
   return encounter.bossReward?.coins ?? encounter.coins ?? Math.min(3, encounter.level)
 }
 
 export function encounterMaterials(encounter: Encounter): readonly MaterialDrop[] {
+  if (encounter.story) return []
   return encounter.materials ?? [{ id: 'scrap', count: 1 }]
 }

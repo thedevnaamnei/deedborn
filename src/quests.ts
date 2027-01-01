@@ -9,6 +9,9 @@ export const mayors = {
   rimegate: { name: 'Mayor Svala', x: 72, bottom: 31, greeting: 'We keep the gates open through the frost. The watch could use your help.' },
   merewatch: { name: 'Mayor Tern', x: 21, bottom: 43, greeting: 'We need the ferry and the mill working again before the river rises.' },
   sunward: { name: 'Mayor Nahla', x: 16, bottom: 19, greeting: 'The caravans have been stopping short of the citadel. Help us find out why.' },
+  fordwatch: { name: 'Mayor Corin', x: 54, bottom: 42, greeting: 'The river is our road. It takes plenty of work to keep it open.' },
+  borderhaven: { name: 'Mayor Wren', x: 53, bottom: 45, greeting: 'The old border crews still know these roads. We could use your help getting them back to work.' },
+  lanternhold: { name: 'Mayor Venn', x: 54, bottom: 43, greeting: 'Keep the lanterns lit and the road stays open. I have work if you have time.' },
 } as const satisfies Record<TownId, { name: string; x: number; bottom: number; greeting: string }>
 
 type Quest = {
@@ -56,6 +59,26 @@ export const quests = {
     briefing: 'The Archive Warden still guards the inner vault. Recover the seal and bring it back to the guild.',
     objective: 'Recover the Archive Seal from the Archive Warden', maps: ['archive'], target: { encounter: 'archive-boss' }, count: 1, item: 'Archive Seal',
     items: [{ kind: 'forgeMaterial', id: 'windglass', count: 1 }],
+  },
+  guildLock: {
+    title: 'A Lock Under Water', giver: 'guildmaster', recipient: 'fordwatch', level: 60, briefing: 'Corin’s crew needs someone to quiet the old Lockkeeper below the basin.',
+    objective: 'Defeat the Deep Lockkeeper', maps: ['lockVault'], target: { encounter: 'lockVault-boss' }, count: 1,
+    items: [{ kind: 'weapon', id: 'fordStaff' }],
+  },
+  guildRelay: {
+    title: 'The Signal Beneath', giver: 'guildmaster', recipient: 'borderhaven', level: 77, briefing: 'The watch needs the old relay token. The vault’s keeper won’t give it up willingly.',
+    objective: 'Recover the Relay Token from the Relay Revenant', maps: ['relayVault'], target: { encounter: 'relayVault-boss' }, count: 1, item: 'Relay Token',
+    items: [{ kind: 'forgeMaterial', id: 'moorAsh', count: 1 }],
+  },
+  guildLamps: {
+    title: 'A Furnace for the Watch', giver: 'guildmaster', recipient: 'lanternhold', level: 91, briefing: 'Help the Lanternhold crew reclaim the old furnace.',
+    objective: 'Defeat the Keeper of Cinders', maps: ['lampworks'], target: { encounter: 'lampworks-boss' }, count: 1,
+    items: [{ kind: 'forgeMaterial', id: 'beaconLens', count: 1 }],
+  },
+  guildCauseway: {
+    title: 'The Open Crossing', giver: 'guildmaster', recipient: 'guildmaster', level: 99, briefing: 'Keep the bridge walk clear for the road crews. Report to me when the watch is relieved.',
+    objective: 'Defeat three Beacon Guards at the Last Causeway', maps: ['last-causeway'], target: { enemy: 'beaconGuard' }, count: 3, repeatable: true,
+    items: [{ kind: 'material', id: 'core', count: 2 }],
   },
   ashfordRepairs: {
     title: 'Nails for the North Gate', giver: 'ashford', recipient: 'ashford', level: 1,
@@ -133,6 +156,24 @@ export const quests = {
     briefing: 'The old watch carried brass message tubes. Bring back any you find on the citadel revenants.',
     objective: 'Collect Dispatch Tubes from Sun Revenants', maps: ['citadel', 'archive'], target: { enemy: 'sunRevenant' }, count: 2, item: 'Dispatch Tube',
   },
+  fordwatchSentries: { title: 'Clear the Moorings', giver: 'fordwatch', recipient: 'fordwatch', level: 53,
+    briefing: 'The lock mechanisms are wandering the moorings again. Keep them away from the barges.', objective: 'Defeat Lock Sentries',
+    maps: ['salt-road', 'reed-basin'], target: { enemy: 'lockSentry' }, count: 4, items: [{ kind: 'potion', id: 'superiorHealth', count: 2 }] },
+  fordwatchStores: { title: 'Clamps for the Landing', giver: 'fordwatch', recipient: 'fordwatch', level: 58, repeatable: true,
+    briefing: 'The landing crew needs iron scrap for new clamps.', objective: 'Submit Iron Scrap from your inventory', submission: { kind: 'material', id: 'scrap' }, count: 12,
+    items: [{ kind: 'potion', id: 'superiorMana', count: 2 }] },
+  borderhavenPatrol: { title: 'Walk the Boundary', giver: 'borderhaven', recipient: 'borderhaven', level: 67,
+    briefing: 'Clear the revenants from the route the surveyors use.', objective: 'Defeat Moor Revenants', maps: ['old-border', 'high-moor'], target: { enemy: 'moorRevenant' }, count: 4,
+    items: [{ kind: 'material', id: 'glass', count: 4 }] },
+  borderhavenVows: { title: 'Names on the Roll', giver: 'borderhaven', recipient: 'borderhaven', level: 74,
+    briefing: 'The old guards still carry stamped watch tags. Bring some back so we can record their names.', objective: 'Collect Watch Tags from Moor Revenants',
+    maps: ['high-moor', 'relayVault'], target: { enemy: 'moorRevenant' }, count: 3, item: 'Watch Tag', items: [{ kind: 'forgeMaterial', id: 'rimeSteel', count: 2 }] },
+  lanternholdLamp: { title: 'A Lane for the Lighters', giver: 'lanternhold', recipient: 'lanternhold', level: 82,
+    briefing: 'Clear the beacon guards from the lamp crew’s route.', objective: 'Defeat Beacon Guards', maps: ['beacon-road', 'beacon-ridge'], target: { enemy: 'beaconGuard' }, count: 4,
+    items: [{ kind: 'potion', id: 'superiorHealth', count: 2 }] },
+  lanternholdStores: { title: 'Glass for the Beacons', giver: 'lanternhold', recipient: 'lanternhold', level: 88, repeatable: true,
+    briefing: 'The glassworkers need a fresh batch of Ember Glass for signal lenses.', objective: 'Submit Ember Glass from your inventory', submission: { kind: 'material', id: 'glass' }, count: 8,
+    items: [{ kind: 'potion', id: 'superiorMana', count: 2 }] },
 } as const satisfies Record<string, Quest>
 
 export type QuestId = keyof typeof quests

@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import { isSkillReachable, learnSkill, skillLinks, skills, type Character, type Skill, type SkillPoint } from './game'
+import { lateSkillPoints } from './late-skills'
 
 const points: Record<SkillPoint, [number, number, string]> = {
+  ...lateSkillPoints,
   start: [740, 535, '✦'], guard: [704, 358, '⛨'], brace: [562, 232, '⛨'], plating: [536, 421, '◈'], ironhide: [389, 342, '◈'], counter: [439, 152, '✹'],
   steady: [870, 360, '✥'], bash: [815, 236, '✹'], force: [959, 514, '✦'], momentum: [1051, 369, '✧'], edge: [1017, 180, '⚔'],
   vigor: [536, 586, '✚'], hardiness: [330, 532, '✚'], mend: [409, 705, '✚'], fieldcraft: [277, 789, '✧'], reserve: [447, 894, '❖'],
@@ -171,8 +173,8 @@ const groups = [
   { name: 'Guard', x: 490, y: 81 }, { name: 'Weapons', x: 1045, y: 113 },
   { name: 'Remedies', x: 243, y: 620 }, { name: 'Fire', x: 670, y: 1105 }, { name: 'Footwork', x: 1130, y: 704 },
 ]
-const atlasBounds = { left: -800, top: -860, width: 3080, height: 2820 }
-const minimumScale = .20
+const atlasBounds = { left: -1660, top: -1880, width: 4800, height: 4820 }
+const minimumScale = .095
 
 interface Camera { x: number; y: number; scale: number }
 
