@@ -26,6 +26,8 @@ Characters start at **level 1** with **one skill point**. Each level through the
 
 Everyone starts at the same free origin. Drag or zoom the atlas to explore, select a node to inspect it, and invest in an active skill, conditional passive, or always-on stat connected to the origin or an allocated node. [Read the skill tree design](docs/skill-tree.md).
 
+A major expansion after the first full release will introduce the Ancient Temple at level 100. Choosing one of six patrons grants a permanent blessing and a patron skill tree, then opens progression to level 250. [Post-release expansion plan](docs/post-release-expansion.md).
+
 ## Art, animation, and customization
 
 - Paint characters and monsters with simple cartoon shapes, flat colors, and strong silhouettes. Give them thick cream cardstock borders, uneven scissor-cut edges, and occasional tiny frays.

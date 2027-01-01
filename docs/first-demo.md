@@ -170,6 +170,10 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 7. Clear a few Old Rootcellar encounters, then forge with their materials in Ashford. Check odds, success, breakage, and the special stat, and reload to verify the result.
 8. Follow the route past Storm Crown to Merewatch and Sunward. Verify field coverage through level 50, the Buried Archive reward, and 50 available allocations out of 200 nodes at level 50.
 
+## Post-release roadmap
+
+The first full release caps player progression at 99. A later expansion adds the Ancient Temple at level 100, a choice among six permanent blessings and patron trees, and progression to level 250. [Post-release expansion plan](post-release-expansion.md)
+
 ## Battle art
 
 See the [visual direction](visual-direction.md) for the current stage treatment, new town and field art, and asset prompts.

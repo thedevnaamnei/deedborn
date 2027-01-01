@@ -19,7 +19,11 @@ The character starts at **level 1** and receives their first skill point at crea
 
 Provide **at least four unlockable nodes per point** a player earns at the highest level supported by the content release. Content through level 20 calls for 80 nodes, level 30 calls for 120, and level 50 calls for 200. The full skill tree still targets at least **400 unlockable nodes** for the initial level cap of 99. At 400 nodes, a capped character can unlock **24.75%** of the tree. Each unlock costs one point. The free origin sits outside the count. Give each discipline useful early choices and multiple ways into neighboring disciplines so the point budget supports focused and hybrid builds.
 
-Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each threshold as `round(10 × 1.4^(level − 1))`. The next three costs are 20, 27, and 38 XP. A level cap of 99 means players finish gaining levels when they reach 99. A level 1 enemy gives 1 XP, so ten such victories earn the first level-up. Stronger regular enemies and bosses award more XP. The [demo plan](first-demo.md) describes encounters and leveling in play.
+Leveling needs **10 XP at level 1** and **14 XP at level 2**. Calculate each threshold as `round(10 × 1.4^(level − 1))`. The next three costs are 20, 27, and 38 XP. At launch, leveling stops at 99. A level 1 enemy gives 1 XP, so ten such victories earn the first level-up. Stronger regular enemies and bosses award more XP. The [demo plan](first-demo.md) describes encounters and leveling in play.
+
+## Post-release progression
+
+The first full release uses the level-99 cap and the four-nodes-per-point rule above. In the planned expansion, reaching level 100 closes spending on this tree. Choosing a patron at the Ancient Temple unlocks that god’s tree at three nodes per patron point and raises the character cap to 250. [Ancient Temple and patron progression](post-release-expansion.md)
 
 ## Allocation and combat
 
