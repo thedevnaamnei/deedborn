@@ -13,7 +13,7 @@ Each town has a mayor who offers quests for its nearby fields and dungeons. Clic
 
 ## Main story plan
 
-The current demo offers guild and town assignments. The planned main quest spans the launch campaign and concludes in the post-release Ancient Temple chapter. At level 99, the temple quest sends the player through several encounters with XP paused. The Temple Guardian victory grants level 100, and the choice of a god grants level 101 and a permanent blessing. The choice completes the main quest and opens the expansion maps and towns. [Ancient Temple finale](post-release-expansion.md#main-story-finale)
+The current demo offers guild and town assignments. The main quest is planned for the level-99 release, from the Ashford caravan rescue through the Last Causeway and launch epilogue. The Ancient Temple and its final quest debut in the expansion. [Level-99 storyline and release plan](main-story.md) · [Ancient Temple finale](post-release-expansion.md#main-story-finale)
 
 ## Accepting and finishing quests
 

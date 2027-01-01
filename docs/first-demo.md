@@ -181,7 +181,7 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 
 ## Post-release roadmap
 
-The first full release caps player progression at level 99. The post-release expansion adds the main story’s final chapter. XP stays paused on the journey to the Ancient Temple. The guardian victory grants level 100, and choosing one of six gods grants level 101, a permanent blessing, and a patron skill tree. The choice completes the main story, opens new maps and towns, and resumes XP progression through level 250. [Post-release expansion plan](post-release-expansion.md)
+The first full release adds the launch campaign, late-game maps and gear, and progression through level 99. The Ancient Temple and its final main quest arrive in the post-release expansion. The Temple Guardian grants level 100, and choosing one of six gods grants level 101, a permanent blessing, and a patron skill tree. The choice completes the main story, opens new maps and towns, and resumes XP progression through level 250. [Level-99 storyline and release plan](main-story.md) · [Post-release expansion plan](post-release-expansion.md)
 
 ## Battle art
 
