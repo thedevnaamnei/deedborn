@@ -4,7 +4,7 @@ Each town has a mayor who offers quests for its nearby fields and dungeons. Clic
 
 | NPC | Place | Quest levels in the demo |
 | --- | --- | --- |
-| Mayor Mira | Ashford | 2–3 |
+| Mayor Mira | Ashford | 1–3 |
 | Mayor Rowan | Greyhaven | 8–11 |
 | Mayor Svala | Rimegate | 22–26 |
 | Mayor Tern | Merewatch | 32–37 |
@@ -13,11 +13,14 @@ Each town has a mayor who offers quests for its nearby fields and dungeons. Clic
 
 ## Accepting and finishing quests
 
-- Players can hold several quests, including more than one from the same NPC. The demo starts with two assignments per mayor and five guild assignments.
+- Players can see and accept quests at their current level or below. Higher-level assignments are hidden until the player reaches their level. Players can hold several quests, including more than one from the same NPC.
 - Hunt objectives count qualifying monster victories. Collection objectives grant one named quest item on each qualifying victory while that quest is active. A saved victory can advance every matching active quest. The encounter result lists quest items and updated counts.
+- Supply requests use existing inventory items such as Iron Scrap, Tempered Steel, or Mid HP Potions. The tracker shows the amount currently held. Players can bring stock they already own, and the requested quantity is deducted when they turn in the quest. Selling, using, or forging with a requested item reduces the displayed progress until the player replaces it.
 - Quest records name eligible maps, enemies or encounters, and the NPC who receives the completed objective. The issuer can also be the recipient. In *A Letter for Rimegate*, Elowen sends the player to deliver the fangs to Mayor Svala.
-- Turn in a completed objective at its recipient to claim its one-time reward of coins and XP. Quest items are held in the journal and used at turn-in. Acceptance, victory progress, turn-ins, and rewards persist in the local character save.
-- Quest levels are recommendations. The encounter spawn rules still apply. An unfinished objective whose target areas are all outleveled is flagged in the tracker and can be abandoned with confirmation. Ready quests can still be turned in. A player can reaccept an abandoned quest while its targets are accessible.
+- Turn in a completed objective at its recipient to claim the listed rewards. These can include XP, coins, upgrade materials, Forging Materials, Special Forging Materials, and potions. A one-time quest can award Rare gear for an unusually difficult objective. In the demo, the level 10 assignment *Bring Down the Colossus* requires beating the level 13 Quarry Colossus and awards Rare Quarry Mail.
+- Repeatable quests reopen after each turn-in. Each run requires fresh objective progress or another set of supplies. Repeatable quests award supplies, XP, and coins. Reward lists for repeatable quests exclude all equipment.
+- The encounter spawn rules still apply. The board and tracker flag unfinished objectives whose target areas the player has outleveled. Ready quests can still be turned in. Players can abandon unfinished quests with confirmation. Saves from before quest level limits keep their journal progress, and higher-level entries become visible when the player reaches their level.
+- Quest acceptance, progress, supplies submitted at turn-in, and rewards persist in the same local character save. Quest-specific collection items are kept in the journal until turn-in.
 
 ## Tracker and character details
 

@@ -46,7 +46,7 @@ flowchart TD
 | Inventory | Select an item in the Weapons, Armor, Potions, or Materials section of the satchel. Drink recovery potions between fights, equip gear from either map, and upgrade weapons and armor at town outfitters. |
 | General Store | Buy potions, gear, and materials from rotating stock. Sell unwanted items for coins. Show the current stock, carried quantity, price, and time until the next shipment. |
 | Blacksmith | Choose a local mold and Forging Materials, inspect the quality and breakage odds, then forge a new piece of equipment. |
-| Quests | Speak to a town mayor by clicking their standee, or visit Elowen in the Guild Hall. Accept multiple assignments and follow them in the map’s upper-right quest tracker. [Quest rules](quests.md) |
+| Quests | Speak to a town mayor by clicking their standee, or visit Elowen in the Guild Hall. Pick up hunts, collection jobs, and supply requests at your level or below, and follow them in the upper-right quest tracker. [Quest rules](quests.md) |
 | Character details | Click the name and level in the map controls for XP, health, mana, combat stats, equipment, coins, and unspent skill points. |
 | Skill Tree | Drag and zoom an inked atlas with 200 unlockable nodes and a free common origin. Select a node to read its effect, then invest a point if the path is connected. |
 
@@ -177,7 +177,7 @@ Save resource changes after each resolved turn. A reload during combat resumes t
 6. Pan and zoom the atlas, allocate from the origin and across branches, and check the effects in battle or on the character sheet.
 7. Clear a few Old Rootcellar encounters, then forge with their materials in Ashford. Check odds, success, breakage, and the special stat, and reload to verify the result.
 8. Follow the route past Storm Crown to Merewatch and Sunward. Verify field coverage through level 50, the Buried Archive reward, and 50 available allocations out of 200 nodes at level 50.
-9. Accept two quests from Mayor Mira and one from Elowen. Confirm relevant fights update all matching objectives and a turn-in rewards the player once. Confirm progress persists after loading and the character badge opens the character sheet.
+9. Confirm only level-appropriate quests appear. At level 3, accept Mira’s two goblin quests and Elowen’s First Patrol, then confirm relevant fights update all matching objectives. Complete a supply request and check that the item cost, quest progress, and gear-free rewards are saved together. Accept it again and confirm another set of supplies is required. Confirm the character badge opens the character sheet.
 
 ## Post-release roadmap
 

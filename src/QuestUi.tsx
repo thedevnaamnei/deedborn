@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { AvatarArt } from './AvatarArt'
-import { activeWeapon, equipmentInfo, equippedItem, LEVEL_CAP, stats, xpForLevel, type Character } from './game'
-import { canReachTargets, mayors, npcName, npcTown, questFor, questIds, questReward, type QuestId, type QuestNpc } from './quests'
+import { activeWeapon, equipmentInfo, equippedItem, LEVEL_CAP, lootDetails, qualities, stats, xpForLevel, type Character, type ItemReward } from './game'
+import { activeQuestIds, canAcceptQuest, canReachTargets, mayors, npcName, npcTown, questFor, questIds, questProgressCount, questReward, type QuestId, type QuestNpc } from './quests'
 import { Coins, Progress, RecoveryMeters, useRecoveredVitals } from './ui'
 import { maps } from './world-data'
 
@@ -22,18 +22,27 @@ function recipientLabel(npc: QuestNpc) {
   return `${npcName(npc)} in ${maps[npcTown(npc)].name}`
 }
 
+function rewardLabel(item: ItemReward) {
+  const details = lootDetails(item)
+  const prefix = 'count' in item && item.count > 1 ? `${item.count} × ` : ''
+  const tag = 'quality' in details ? ` (${qualities[details.quality].name})`
+    : 'family' in details ? ` (${details.family === 'special' ? 'Special Forging Material' : 'Forging Material'})` : ''
+  return `${prefix}${details.name}${tag}`
+}
+
 export function QuestDialogue({ npc, character, busy, conflict, error, notice, onAccept, onTurnIn, onReload, onClose }: {
   npc: QuestNpc; character: Character; busy: boolean; conflict: boolean; error: string; notice: string
   onAccept: (id: QuestId) => void; onTurnIn: (id: QuestId) => void; onReload: () => void; onClose: () => void
 }) {
   const ids = questIds.filter(id => {
     const quest = questFor(id)
-    return quest.giver === npc || (quest.recipient === npc && character.quests[id])
+    return quest.level <= character.level && (quest.giver === npc || (quest.recipient === npc && character.quests[id]))
   }).sort((a, b) => {
     const priority = (id: QuestId) => {
       const quest = questFor(id)
       const state = character.quests[id]
-      return state?.completed ? 2 : state && state.count === quest.count && quest.recipient === npc ? 0 : 1
+      if (state && !state.completed && questProgressCount(character, id) === quest.count && quest.recipient === npc) return 0
+      return state?.completed && !quest.repeatable ? 2 : 1
     }
     return priority(a) - priority(b)
   })
@@ -45,25 +54,30 @@ export function QuestDialogue({ npc, character, busy, conflict, error, notice, o
       {error || (busy ? 'Saving quest progress…' : notice)}
       {conflict && <button className="button small" onClick={onReload}>Return to Menu</button>}
     </div>}
+    {ids.length === 0 && <p>No quests available at your level.</p>}
     <ul className="quest-board">
       {ids.map(id => {
         const quest = questFor(id)
         const state = character.quests[id]
         const reward = questReward(id)
-        const available = canReachTargets(quest, character.level)
-        const ready = state && state.count === quest.count
+        const count = questProgressCount(character, id)
+        const ready = !!state && !state.completed && count === quest.count
+        const available = quest.giver === npc && canAcceptQuest(character, id)
+        const targetsOutleveled = count < quest.count && !canReachTargets(quest, character.level)
         return <li key={id}>
           <article className="quest-entry">
-            <header><h3>{quest.title}</h3><span>Lv. {quest.level}</span></header>
+            <header><h3>{quest.title}</h3><span>{quest.repeatable && 'Repeatable · '}Lv. {quest.level}</span></header>
             <p>{quest.briefing}</p>
-            <p className="quest-objective">{quest.objective} · {state?.count ?? 0}/{quest.count}</p>
-            <p className="quest-destination">{quest.maps.map(map => maps[map].name).join(' or ')} · Return to {recipientLabel(quest.recipient)}</p>
-            <footer><span>{reward.xp} XP · {reward.coins} coins</span>
-              {state?.completed ? <strong>Completed</strong> :
-                ready && quest.recipient === npc ? <button className="button primary small" disabled={locked} onClick={() => onTurnIn(id)} aria-label={`Turn in ${quest.title}`}>Turn In</button> :
-                state ? <strong>{ready ? 'Ready to deliver' : 'In progress'}</strong> :
-                available ? <button className="button small" disabled={locked} onClick={() => onAccept(id)} aria-label={`Accept ${quest.title}`}>Accept</button> :
-                <strong>Targets outleveled</strong>}
+            <p className="quest-objective">{quest.objective} · {count}/{quest.count}</p>
+            <p className="quest-destination">{quest.maps && `${quest.maps.map(map => maps[map].name).join(' or ')} · `}Return to {recipientLabel(quest.recipient)}</p>
+            {targetsOutleveled && <p className="quest-destination">You have outleveled the target areas. Their monsters no longer spawn.</p>}
+            <footer><div>
+              <span>{reward.xp} XP · {reward.coins} coins</span>
+              {!!reward.items.length && <ul className="quest-reward-items" aria-label="Item rewards">{reward.items.map(item => <li key={`${item.kind}-${item.id}`}>{rewardLabel(item)}</li>)}</ul>}
+            </div>
+              {ready && quest.recipient === npc ? <button className="button primary small" disabled={locked} onClick={() => onTurnIn(id)} aria-label={`Turn in ${quest.title}`}>Turn In</button> :
+                available ? <button className="button small" disabled={locked} onClick={() => onAccept(id)} aria-label={`${state?.completed ? 'Accept again' : 'Accept'} ${quest.title}`}>{state?.completed ? 'Accept Again' : 'Accept'}</button> :
+                <strong>{state?.completed ? 'Completed' : ready ? 'Ready to deliver' : 'In progress'}</strong>}
             </footer>
           </article>
         </li>
@@ -79,7 +93,7 @@ export function QuestTracker({ character, onAbandon, locked }: {
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [confirm, setConfirm] = useState<QuestId | null>(null)
-  const active = questIds.filter(id => character.quests[id] && !character.quests[id]?.completed)
+  const active = activeQuestIds(character)
 
   function close() {
     setOpen(false)
@@ -99,12 +113,12 @@ export function QuestTracker({ character, onAbandon, locked }: {
       {!active.length && <p>No active quests. Speak to a mayor or Guildmaster Elowen to get started.</p>}
       <ul className="tracked-quests">{active.map(id => {
         const quest = questFor(id)
-        const count = character.quests[id]?.count ?? 0
+        const count = questProgressCount(character, id)
         const ready = count === quest.count
         return <li key={id}>
           <h3>{quest.title}</h3>
           <p>{quest.objective} · <strong>{count}/{quest.count}</strong></p>
-          <p className="quest-destination">{ready ? `Ready to turn in to ${recipientLabel(quest.recipient)}.` : quest.maps.map(map => maps[map].name).join(' or ')}</p>
+          <p className="quest-destination">{ready ? `Ready to turn in to ${recipientLabel(quest.recipient)}.` : quest.maps?.map(map => maps[map].name).join(' or ') ?? `Deliver to ${recipientLabel(quest.recipient)}.`}</p>
           {!ready && !canReachTargets(quest, character.level) && <p className="quest-destination">Targets outleveled.</p>}
           {onAbandon && (confirm === id
             ? <div className="quest-confirm"><span>Discard this quest’s progress?</span><button className="button small" disabled={locked} onClick={() => { onAbandon(id); setConfirm(null) }}>Abandon Quest</button><button className="button quiet small" onClick={() => setConfirm(null)}>Keep Quest</button></div>

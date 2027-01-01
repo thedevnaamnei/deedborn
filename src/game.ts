@@ -1,7 +1,7 @@
 import { encounterCoins, encounterExperience, encounterMaterials, type Encounter, type EncounterId, type DungeonId, type DungeonVisit, type MapId, type TownId, type Enemy, type EnemyId } from './world-data'
 import { forgeMaterials, forgedModifiers, moldFor, ordinaryMaterials, type ForgedGear, type ForgeMaterial } from './forge-data'
 import type { StoreVisit } from './store'
-import { npcTown, questFor, questReward, recordQuestVictory, type QuestId, type QuestJournal, type QuestNpc } from './quests'
+import { npcTown, questFor, questProgressCount, questReward, recordQuestVictory, type QuestId, type QuestJournal, type QuestNpc } from './quests'
 
 export const LEVEL_CAP = 99
 
@@ -111,7 +111,9 @@ export type GearItem = { kind: 'weapon'; id: Weapon } | { kind: 'armor'; id: Arm
 export type ForgedItem = { kind: 'forged'; id: string }
 export type EquipmentItem = GearItem | ForgedItem
 type ForgeSupply = { kind: 'forgeMaterial'; id: ForgeMaterial }
+export type SupplyItem = ForgeSupply | { kind: 'potion'; id: Potion } | { kind: 'material'; id: Material }
 export type LootItem = GearItem | { kind: 'potion'; id: Potion } | (ForgeSupply & { count: number })
+export type ItemReward = LootItem | (SupplyItem & { count: number })
 
 export const materialNames = { scrap: 'Iron Scrap', resin: 'Briar Resin', slate: 'Quarry Slate', silver: 'Crypt Silver', glass: 'Ember Glass', core: 'Vault Core' } as const
 export type Material = keyof typeof materialNames
@@ -148,9 +150,10 @@ export const potionIds = Object.keys(potions) as Potion[]
 export const startingPotions = Object.fromEntries(potionIds.map(id => [id, id === 'smallHealth' || id === 'smallMana' ? 1 : 0])) as Record<Potion, number>
 export const STARTING_COINS = 4
 
-export type InventoryItem = EquipmentItem | ForgeSupply | { kind: 'potion'; id: Potion } | { kind: 'material'; id: Material }
+export type InventoryItem = EquipmentItem | SupplyItem
 
-export function lootDetails(item: LootItem) {
+export function lootDetails(item: ItemReward) {
+  if (item.kind === 'material') return { name: materialNames[item.id], icon: 'scrap' as const }
   if (item.kind === 'forgeMaterial') return { ...forgeMaterials[item.id], icon: 'scrap' as const }
   return item.kind === 'weapon' ? weapons[item.id] : item.kind === 'armor' ? { ...armors[item.id], icon: 'shield' as const } : potions[item.id]
 }
@@ -678,26 +681,33 @@ function experienceAfter(character: Character, reward: number) {
 export function turnInQuest(character: Character, npc: QuestNpc, id: QuestId): Character {
   const quest = questFor(id)
   const progress = character.quests[id]
-  if (character.mapId !== npcTown(npc) || quest.recipient !== npc || !progress || progress.completed || progress.count !== quest.count) return character
+  if (character.level < quest.level || character.mapId !== npcTown(npc) || quest.recipient !== npc || !progress || progress.completed || questProgressCount(character, id) !== quest.count) return character
   const reward = questReward(id)
-  return { ...character, ...experienceAfter(character, reward.xp), coins: character.coins + reward.coins,
-    quests: { ...character.quests, [id]: { ...progress, completed: true } } }
+  const items = quest.submission ? [{ ...quest.submission, count: -quest.count }, ...reward.items] : reward.items
+  return { ...applyItemChanges(character, items), ...experienceAfter(character, reward.xp), coins: character.coins + reward.coins,
+    quests: { ...character.quests, [id]: { count: quest.count, completed: true } } }
 }
 
-export function claimEncounter(character: Character, encounter: Encounter, loot?: readonly LootItem[]): Character {
-  if (character.cleared.includes(encounter.id)) return character
+function applyItemChanges(character: Character, items: readonly ItemReward[]): Character {
   let rewarded = character
   const potions = { ...character.potions }
   const materials = { ...character.materials }
   const forging = { ...character.forgeMaterials }
-  for (const { id, count } of encounterMaterials(encounter)) materials[id] += count
-  for (const item of loot ?? rollEncounterLoot(encounter)) {
-    if (item.kind === 'potion') potions[item.id]++
+  for (const item of items) {
+    if (item.kind === 'material') materials[item.id] += item.count
+    else if (item.kind === 'potion') potions[item.id] += 'count' in item ? item.count : 1
     else if (item.kind === 'forgeMaterial') forging[item.id] = (forging[item.id] ?? 0) + item.count
     else rewarded = receiveGear(rewarded, item)
   }
-  return { ...rewarded, ...experienceAfter(character, encounterExperience(encounter)), materials, potions, forgeMaterials: forging, coins: character.coins + encounterCoins(encounter),
-    victories: character.victories + 1, cleared: [...character.cleared, encounter.id], quests: recordQuestVictory(character.quests, character.mapId, encounter) }
+  return { ...rewarded, materials, potions, forgeMaterials: forging }
+}
+
+export function claimEncounter(character: Character, encounter: Encounter, loot?: readonly LootItem[]): Character {
+  if (character.cleared.includes(encounter.id)) return character
+  const materials = encounterMaterials(encounter).map(item => ({ kind: 'material' as const, ...item }))
+  const rewarded = applyItemChanges(character, [...materials, ...(loot ?? rollEncounterLoot(encounter))])
+  return { ...rewarded, ...experienceAfter(character, encounterExperience(encounter)), coins: character.coins + encounterCoins(encounter),
+    victories: character.victories + 1, cleared: [...character.cleared, encounter.id], quests: recordQuestVictory(character, encounter) }
 }
 
 const trollLoot = [

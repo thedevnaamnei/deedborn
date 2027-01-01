@@ -21,7 +21,7 @@ Choose your look and start from a shared skill tree with 200 unlockable nodes in
 
 ### Take on quests and explore dungeons
 
-Pick up several jobs from the guildmaster and local mayors. Hunt specific creatures, bring back quest items, and track each assignment until you reach the right person. Choose between field hunts and tougher dungeon expeditions with stronger monsters, rarer rewards, and bosses.
+Pick up jobs from the guildmaster and local mayors as you level. Hunt specific creatures, recover quest items, or turn in supplies from your satchel. Repeatable jobs reward supplies and coins. Defeat the Quarry Colossus on a one-time assignment to earn Rare Quarry Mail.
 
 ![Ashford’s paper town map, with Mayor Mira beside the guild hall, blacksmith, and general store.](docs/screenshots/ashford.jpg)
 

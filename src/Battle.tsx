@@ -6,7 +6,7 @@ import { encounterCoins, encounterEnemy, encounterExperience, encounterMaterials
 import { SaveConflict } from './saves'
 import { Coins, Icon, Progress } from './ui'
 import { QuestTracker } from './QuestUi'
-import { questChanges } from './quests'
+import { activeQuestIds, questChanges } from './quests'
 
 interface PendingTurn { state: BattleState; loot: readonly LootItem[]; leave?: boolean }
 
@@ -44,8 +44,8 @@ export function Battle({ character, savedCharacter, encounter, onSave, onLeave, 
   const intent = enemyIntent(enemy, battle.turn)
   const rewardXP = character.level === LEVEL_CAP ? 0 : encounterExperience(encounter)
   const rewardSaved = battle.outcome === 'victory' && !pending
-  const trackingQuests = Object.values(savedCharacter.quests).some(progress => !progress.completed)
-  const progress = rewardSaved ? questChanges(character.quests, savedCharacter.quests) : []
+  const trackingQuests = activeQuestIds(savedCharacter).length > 0
+  const progress = rewardSaved ? questChanges(character, savedCharacter) : []
   const maximum = stats(character)
   const lastEntry = battle.log.at(-1)!
 

@@ -674,6 +674,7 @@ img { height: auto; }
 .quest-entry header, .quest-entry footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .45rem; }
 .quest-entry p { margin-block: .2rem; }
 .quest-entry footer { margin-top: .45rem; font-size: .88rem; }
+.quest-reward-items { margin: .2rem 0 0; padding-inline-start: 1.15rem; }
 .quest-objective { font-weight: bold; }
 .quest-destination { color: var(--ink-soft); font-size: .84rem; }
 .tracked-quests li { border-top: 1px solid #c7a678; padding-block: .5rem; }
